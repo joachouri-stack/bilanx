@@ -12,7 +12,7 @@
 | 3 | Indicateurs de santé (tension, fréquence cardiaque, IMC, tour de taille, SpO2, température…) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 4 | Traitements et suivi quotidien (stock, renouvellement, effets indésirables, sommeil, nutrition, hydratation, journal) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 5 | Dossier médical et analyses (recherche, étiquettes, doublons, nouvelles catégories) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
-| 6 | Agenda et prévention (suivis réguliers → espace Prévention, vaccinations, dépistages) | ✅ terminée sur la branche de travail, en attente de validation |
+| 6 | Agenda et prévention (suivis réguliers → espace Prévention, vaccinations, dépistages) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 7 | Intelligence artificielle (locale d'abord ; externe seulement après décision HDS/consentement) | à faire |
 | 8 | Rapports et intégrations (périodes, CSV, sources, synchronisations) | à faire |
 | 9 | Audit final (tests, sécurité, performance, accueil identique) | à faire |
@@ -265,7 +265,7 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 ## 9. Journal des phases
 
 ### Phase 6 — Agenda et prévention (16/12/2026)
-Commit sur la branche de travail (en attente de validation).
+Commit `c5ebff8`. Validée et envoyée sur `main` le 16/12/2026.
 
 | Élément | Résultat |
 |---|---|
