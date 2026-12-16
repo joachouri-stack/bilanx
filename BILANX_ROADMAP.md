@@ -285,7 +285,7 @@ par vous ; rien n'est présenté comme fonctionnel.
 
 **Tests** : unitaires (lecture LibreView anglais/français, AM/PM, mmol/L, fichier refusé ; import sur base réelle :
 aperçu sans écriture, doublons ±5 min, réimport sans effet, dates futures, droits ; CSV : échappement, cellules vides) ;
-nouveau scénario de bout en bout `sources` (8 étapes : menu, refus sans session ou d'une autre origine, fichier non
+nouveau scénario de bout en bout `sources` (8 étapes ; suite complète 31 scénarios / 343 étapes : menu, refus sans session ou d'une autre origine, fichier non
 reconnu, aperçu, import puis réimport, page Sources, rapport 1 an et ZIP CSV vérifié, téléphone 390 px sombre) ;
 page ajoutée au contrôle d'accessibilité ; garde de l'accueil : inchangé.
 
