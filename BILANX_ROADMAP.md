@@ -266,7 +266,7 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 ## 9. Journal des phases
 
 ### Audit des boutons et de la navigation (16/12/2026)
-Demande : « les boutons ont du mal à se recharger d'un menu à un autre ». En attente de validation.
+Demande : « les boutons ont du mal à se recharger d'un menu à un autre ». Commit `60d7e48`. Validé et envoyé sur `main` le 16/12/2026.
 
 **Audit automatique** (nouveau scénario `navigation`, téléphone iPhone en mode sombre et ordinateur, 30 jours de données) :
 
