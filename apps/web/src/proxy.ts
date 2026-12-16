@@ -78,7 +78,8 @@ function pass(request: NextRequest): NextResponse {
 export function proxy(request: NextRequest) {
   const expected = process.env.BILANX_BASIC_AUTH;
   const path = request.nextUrl.pathname;
-  if (!expected || PUBLIC_FILES.has(path) || OWN_AUTH.has(path) || path.startsWith('/icons/')) return pass(request);
+  // Les routes à authentification propre (jeton) passent : une application d'agenda ne sait pas saisir le mot de passe de démonstration.
+  if (!expected || PUBLIC_FILES.has(path) || OWN_AUTH.has(path) || path.startsWith('/api/agenda/') || path.startsWith('/icons/')) return pass(request);
   const passCookie = demoPass(expected);
   const cookie = request.cookies.get(PASS_COOKIE)?.value ?? '';
   if (cookie && same(cookie, passCookie)) return pass(request);

@@ -14,3 +14,5 @@ export * from './librelinkup';
 export * from './weight';
 export * from './care-plans';
 export * from './vitals';
+export * from './vaccinations';
+export * from './calendar-feed';

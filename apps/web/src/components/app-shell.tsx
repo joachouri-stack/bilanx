@@ -502,18 +502,26 @@ function useCollapsed(): [Set<string>, (key: string, collapsed: boolean) => void
     window.addEventListener('bilanx-menu', read);
     return () => window.removeEventListener('bilanx-menu', read);
   }, []);
+  // Écrit tout de suite (et non dans la mise à jour d'état, qui peut ne jamais s'exécuter si le
+  // menu du téléphone se ferme aussitôt) : repart de ce qui est mémorisé sur l'appareil.
   const set = (key: string, c: boolean) => {
-    setCollapsed((cur) => {
-      const next = new Set(cur);
-      if (c) next.add(key);
-      else next.delete(key);
-      try {
-        window.localStorage.setItem(SECTIONS_KEY, JSON.stringify([...next]));
-      } catch {
-        /* stockage indisponible : vaut pour cette visite */
-      }
-      return next;
-    });
+    let stored: string[] = [];
+    try {
+      const v = JSON.parse(window.localStorage.getItem(SECTIONS_KEY) ?? '[]');
+      if (Array.isArray(v)) stored = v.filter((x): x is string => typeof x === 'string');
+    } catch {
+      /* stockage illisible : on repart de l'état affiché */
+      stored = [...collapsed];
+    }
+    const next = new Set(stored);
+    if (c) next.add(key);
+    else next.delete(key);
+    try {
+      window.localStorage.setItem(SECTIONS_KEY, JSON.stringify([...next]));
+    } catch {
+      /* stockage indisponible : vaut pour cette visite */
+    }
+    setCollapsed(next);
     window.setTimeout(() => window.dispatchEvent(new Event('bilanx-menu')), 0);
   };
   return [collapsed, set];
@@ -552,13 +560,17 @@ function NavGroups({
           <details
             key={sec.key}
             open={open}
-            onToggle={(e) => {
-              const now = (e.currentTarget as HTMLDetailsElement).open;
-              if (now !== open) setCollapsed(sec.key, !now);
-            }}
             className="group/sec mt-2"
           >
             <summary
+              // Mémorisé au moment de l'appui : l'événement « toggle » du navigateur arrive plus tard (il se
+              // perd si le menu du téléphone se ferme aussitôt, et il est aussi émis à l'affichage). Hors
+              // rubrique de la page affichée, c'est l'état mémorisé qui ouvre ou ferme (pas le navigateur).
+              onClick={(e) => {
+                const willOpen = !(e.currentTarget.parentElement as HTMLDetailsElement).open;
+                if (!hasActive) e.preventDefault();
+                setCollapsed(sec.key, !willOpen);
+              }}
               className={`flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-[12px] font-semibold uppercase tracking-wider text-ink-3 hover:text-ink-2 [&::-webkit-details-marker]:hidden ${large ? 'min-h-11' : 'min-h-9'}`}
             >
               <span className="flex-1">{sec.label}</span>

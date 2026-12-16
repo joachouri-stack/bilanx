@@ -65,6 +65,8 @@ export async function register() {
       if (n) console.info(`Suivis réguliers : ${n} notification(s) envoyée(s).`);
       const r = await reminders().runRenewals();
       if (r) console.info(`Renouvellements : ${r} notification(s) envoyée(s).`);
+      const v = await reminders().runVaccinations();
+      if (v) console.info(`Rappels de vaccin : ${v} notification(s) envoyée(s).`);
     } catch (e) {
       console.error('Suivis réguliers en échec :', (e as Error).message);
     } finally {

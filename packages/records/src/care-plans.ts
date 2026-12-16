@@ -1,4 +1,4 @@
-import { carePlanState, validateCarePlan, type CarePlanErrors, type CarePlanInput, type CarePlanState } from '@bilanx/domain';
+import { carePlanState, validateCarePlan, type CarePlanCategory, type CarePlanErrors, type CarePlanInput, type CarePlanState } from '@bilanx/domain';
 import type { TransactionSql } from '@bilanx/db';
 import type { Actor, ProfilesService } from '@bilanx/profiles';
 
@@ -23,6 +23,8 @@ export interface CarePlanRow extends CarePlanState {
   lastDone: string | null;
   lastDoneSource: 'manual' | 'appointment' | 'lab' | null;
   labAnalyte: string | null;
+  /** « suivi » ou « depistage » (dépistages et bilans de prévention). */
+  category: CarePlanCategory;
   /** Prochain rendez-vous pris pour ce suivi. */
   nextAppointment: { id: string; startsAt: Date } | null;
 }
@@ -39,8 +41,8 @@ export async function loadCarePlans(tx: Tx, profileId: string, at: Date, tz: str
   const day = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(d);
   const today = day(at);
   const plans = await tx<
-    { id: string; label: string; icon: string; specialty: string | null; every_months: number | null; fixed_month: number | null; remind_days: number; last_done: string | null; lab_analyte: string | null }[]
-  >`SELECT id, label, icon, specialty, every_months, fixed_month, remind_days, to_char(last_done, 'YYYY-MM-DD') AS last_done, lab_analyte
+    { id: string; label: string; icon: string; specialty: string | null; every_months: number | null; fixed_month: number | null; remind_days: number; last_done: string | null; lab_analyte: string | null; category: CarePlanCategory }[]
+  >`SELECT id, label, icon, specialty, every_months, fixed_month, remind_days, to_char(last_done, 'YYYY-MM-DD') AS last_done, lab_analyte, category
     FROM care_plan WHERE profile_id = ${profileId} AND deleted_at IS NULL ORDER BY created_at`;
   if (!plans.length) return [];
   const appts = await tx<{ id: string; care_plan_id: string; starts_at: Date }[]>`
@@ -80,6 +82,7 @@ export async function loadCarePlans(tx: Tx, profileId: string, at: Date, tz: str
       lastDone: best?.d ?? null,
       lastDoneSource: best?.src ?? null,
       labAnalyte: p.lab_analyte,
+      category: p.category,
       nextAppointment: next ? { id: next.id, startsAt: next.starts_at } : null,
     };
   });
@@ -109,9 +112,9 @@ export function createCarePlansService(cfg: CarePlansConfig) {
         return r.length ? { ok: true as const, id } : { ok: false as const, errors: { label: 'Suivi introuvable.' } };
       }
       const [r] = await tx<{ id: string }[]>`
-        INSERT INTO care_plan (profile_id, label, icon, specialty, every_months, fixed_month, remind_days, last_done, lab_analyte, created_by, created_at)
+        INSERT INTO care_plan (profile_id, label, icon, specialty, every_months, fixed_month, remind_days, last_done, lab_analyte, category, created_by, created_at)
         VALUES (${profileId}, ${c.label}, ${c.icon}, ${c.specialty}, ${c.everyMonths}, ${c.fixedMonth}, ${c.remindDays}, ${c.lastDone}, ${c.labAnalyte},
-                ${actor.accountId}, ${now()})
+                ${c.category}, ${actor.accountId}, ${now()})
         RETURNING id`;
       return { ok: true as const, id: r!.id };
     });

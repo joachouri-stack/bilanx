@@ -10,11 +10,12 @@
  */
 import { createECDH, hkdfSync } from 'node:crypto';
 import webpush from 'web-push';
-import { formatLocalDate, localDateOf, plannedFor, stockForecast, type ScheduleSlot } from '@bilanx/domain';
+import { formatLocalDate, localDateOf, plannedFor, stockForecast, boosterStatus, latestByVaccine, type ScheduleSlot } from '@bilanx/domain';
 import { writeAudit } from '@bilanx/auth';
 import type { Sql } from '@bilanx/db';
 import { canAccess, type Actor, type ProfilesService } from '@bilanx/profiles';
 import { loadCarePlans } from './care-plans';
+import { loadVaccinations } from './vaccinations';
 
 export interface RemindersConfig {
   sql: Sql;
@@ -259,11 +260,54 @@ export function createRemindersService(cfg: RemindersConfig) {
             p.status === 'late'
               ? `${p.label} : l’échéance (${when}) est passée. Pensez à prendre rendez-vous.`
               : `${p.label} : pensez à prendre rendez-vous, prochain passage prévu vers le ${when}.`;
-          for (const s of subs) if (await push(s, { title: `Rendez-vous à prendre${who}`, body, url: '/rendez-vous', tag: `suivi-${p.id}` })) sent++;
+          for (const s of subs) if (await push(s, { title: `Rendez-vous à prendre${who}`, body, url: p.category === 'depistage' ? '/prevention' : '/rendez-vous', tag: `suivi-${p.id}` })) sent++;
         }
       }
     }
     await sql`DELETE FROM care_plan_notified WHERE sent_at < ${addDaysUtc(at, -400)}`;
+    return sent;
+  }
+
+  /**
+   * Rappels de vaccin : à l'approche du prochain rappel SAISI par la personne (fenêtre choisie), puis une fois
+   * la date passée. Seule la dernière dose de chaque vaccin compte. Une notification par échéance et par
+   * compte, en journée (9 h – 20 h). Le nom du vaccin n'est affiché que si la personne l'a demandé.
+   */
+  async function runVaccinations(): Promise<number> {
+    const at = now();
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(at));
+    if (hour < 9 || hour >= 20) return 0;
+    const today = formatLocalDate(localDateOf(at, tz));
+    const accounts = await sql<{ account_id: string }[]>`SELECT DISTINCT account_id FROM push_subscription`;
+    const fmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    let sent = 0;
+    for (const { account_id } of accounts) {
+      const accesses = (await P.listProfiles(account_id)).filter((a) => canAccess(a.role, a.permissions, 'appointments', 'read'));
+      for (const access of accesses) {
+        const due = await sql.begin(async (tx) => {
+          await tx`SELECT set_config('app.account_id', ${account_id}, true), set_config('app.profile_id', ${access.profileId}, true)`;
+          const [pref] = await tx<{ show_names: boolean }[]>`SELECT show_names FROM reminder_pref WHERE account_id = ${account_id} AND profile_id = ${access.profileId}`;
+          const out: { id: string; name: string; text: string }[] = [];
+          for (const v of latestByVaccine(await loadVaccinations(tx, access.profileId))) {
+            const st = boosterStatus(v.nextDue, v.remindDays, today);
+            if (st.status !== 'soon' && st.status !== 'overdue') continue;
+            const [first] = await tx`
+              INSERT INTO vaccination_notified (vaccination_id, due_on, account_id, sent_at) VALUES (${v.id}, ${v.nextDue}, ${account_id}, ${at})
+              ON CONFLICT DO NOTHING RETURNING vaccination_id`;
+            const when = fmt.format(new Date(`${v.nextDue}T12:00:00Z`)).replace('.', '');
+            if (first) out.push({ id: v.id, name: pref?.show_names ? v.vaccine : 'Un vaccin', text: st.status === 'overdue' ? `rappel prévu le ${when}, date passée` : `rappel prévu le ${when}` });
+          }
+          return out;
+        });
+        if (!due.length) continue;
+        const subs = await sql<Sub[]>`SELECT id, endpoint, p256dh, auth FROM push_subscription WHERE account_id = ${account_id}`;
+        const who = access.relationship === 'self' && access.role === 'owner' ? '' : ` (${access.displayName})`;
+        for (const v of due) {
+          for (const s of subs) if (await push(s, { title: `Rappel de vaccin${who}`, body: `${v.name} : ${v.text}.`, url: '/prevention#vaccinations', tag: `vaccin-${v.id}` })) sent++;
+        }
+      }
+    }
+    await sql`DELETE FROM vaccination_notified WHERE sent_at < ${addDaysUtc(at, -400)}`;
     return sent;
   }
 
@@ -322,7 +366,7 @@ export function createRemindersService(cfg: RemindersConfig) {
     return sent;
   }
 
-  return { vapidPublicKey: () => vapid.publicKey, subscribe, unsubscribe, devices, removeDevice, prefs, setPrefs, sendTest, runDue, runCarePlans, runRenewals };
+  return { vapidPublicKey: () => vapid.publicKey, subscribe, unsubscribe, devices, removeDevice, prefs, setPrefs, sendTest, runDue, runCarePlans, runRenewals, runVaccinations };
 }
 
 const addDaysUtc = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);

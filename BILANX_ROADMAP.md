@@ -12,7 +12,7 @@
 | 3 | Indicateurs de santé (tension, fréquence cardiaque, IMC, tour de taille, SpO2, température…) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 4 | Traitements et suivi quotidien (stock, renouvellement, effets indésirables, sommeil, nutrition, hydratation, journal) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 5 | Dossier médical et analyses (recherche, étiquettes, doublons, nouvelles catégories) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
-| 6 | Agenda et prévention (suivis réguliers → espace Prévention, vaccinations, dépistages) | à faire |
+| 6 | Agenda et prévention (suivis réguliers → espace Prévention, vaccinations, dépistages) | ✅ terminée sur la branche de travail, en attente de validation |
 | 7 | Intelligence artificielle (locale d'abord ; externe seulement après décision HDS/consentement) | à faire |
 | 8 | Rapports et intégrations (périodes, CSV, sources, synchronisations) | à faire |
 | 9 | Audit final (tests, sécurité, performance, accueil identique) | à faire |
@@ -131,11 +131,11 @@ Légende : ✅ existe · 🟡 partiel · ❌ manque
 ### Agenda médical
 - ✅ Rendez-vous passés/à venir, motif, à préparer, notes après consultation, documents et résultats associés,
   rappels, fichier agenda (.ics), carnet de contacts (appel, e-mail, itinéraire)
-- 🟡 Synchronisation agenda : export .ics par rendez-vous ; abonnement agenda (lien .ics privé) à étudier
+- ✅ (phase 6) Abonnement agenda : lien privé .ics révocable (titres neutres par défaut)
 
 ### Prévention médicale
 - ✅ « Suivis réguliers » (dernière date, prochaine échéance, rappel push, fréquence configurable, mois fixe)
-- Fusion prévue : devient l'**espace Prévention** (bilans, yeux, dents, pieds, vaccinations, dépistages).
+- ✅ (phase 6) **Espace Prévention** (`/prevention`) : carnet de vaccination, dépistages et bilans, résumé des suivis.
 
 ### Journal de santé
 - ✅ Événements (repas, activité, stress, sommeil, maladie, symptôme, médicament, autre) avec intensité 1–5, commentaire, photo
@@ -263,6 +263,40 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 ---
 
 ## 9. Journal des phases
+
+### Phase 6 — Agenda et prévention (16/12/2026)
+Commit sur la branche de travail (en attente de validation).
+
+| Élément | Résultat |
+|---|---|
+| Espace Prévention (`/prevention`, menu « Agenda et prévention ») | ✅ résumé (rappels de vaccin, dépistages à prendre, suivis à prendre), rappel explicite : aucune fréquence ni date n'est proposée par BILANX |
+| Carnet de vaccination | ✅ vaccin (noms proposés à la saisie), date (jamais future), dose, lot, note, justificatif (document de vaccination ou attestation déjà importé), **prochain rappel saisi par la personne** ; « bientôt » dans la fenêtre choisie, « date passée » ensuite ; seule la dernière dose d'un vaccin compte ; correction et suppression |
+| Notification de rappel de vaccin | ✅ une par échéance et par compte, en journée, nom du vaccin masqué sauf choix contraire (même réglage que les rappels de prise) |
+| Dépistages et bilans | ✅ même moteur que les suivis réguliers (catégorie « dépistage ») : fréquence choisie, dernier passage, rappel ; noms proposés sans fréquence ; gérés dans Prévention, présents dans « À faire » et le calendrier des rendez-vous, absents de « Mes suivis » (pas de doublon) |
+| Abonnement agenda | ✅ lien privé `/api/agenda/<jeton>` (256 bits, seule l'empreinte est conservée), bouton « Ajouter à l'agenda » (webcal) et copie ; un lien actif par profil, nouveau lien = ancien désactivé, désactivation en un appui ; contenu : rendez-vous (1 an passé + à venir), échéances des suivis/dépistages sans RDV, rappels de vaccin ; **titres neutres par défaut**, détails seulement sur choix ; lu au nom du compte (droits actuels) |
+| Suivis réguliers | inchangés (rendez-vous), lien vers Prévention |
+
+**Migration** (additive, retour arrière dans le fichier) : `0047_prevention_agenda.sql` (`vaccination` +
+`vaccination_notified`, `care_plan.category` par défaut « suivi », `calendar_feed` avec RLS par compte et lecture
+par jeton sans fonction SECURITY DEFINER).
+
+**Tests** : unitaires tous verts (validation des vaccinations, état des rappels, calendrier .ics, carnet et dépistages
+sur base réelle, jeton d'agenda : révocation, remplacement, cloisonnement entre comptes) ; nouveau scénario de bout
+en bout `prevention` (10 étapes ; suite complète 29 scénarios / 328 étapes : menu, vaccinations, dépistages, lien d'agenda neutre puis détaillé, révocation,
+téléphone) ; page ajoutée au contrôle d'accessibilité ; garde de l'accueil : inchangé.
+
+**Décisions** : les vaccinations et dépistages suivent les droits de la rubrique Rendez-vous (comme les suivis) ;
+aucun calendrier vaccinal ni de dépistage n'est intégré (ce serait une recommandation médicale) ; le lien d'agenda
+contourne le mot de passe de démonstration (`BILANX_BASIC_AUTH`) car il a sa propre authentification par jeton.
+
+**Export RGPD complété** : `vaccinations.csv`, `effets-indesirables.csv` (oubli de la phase 4), catégorie des
+suivis, étiquettes des documents.
+
+**Problème corrigé** : sur téléphone, une rubrique du menu repliée puis le menu refermé aussitôt pouvait ne pas
+rester repliée (mémorisation faite trop tard). Elle est maintenant enregistrée au moment de l'appui.
+
+**À savoir** : l'agenda du téléphone relit le lien toutes les quelques heures (selon l'application) ; un lien
+partagé par erreur se désactive dans Rendez-vous › Abonnement agenda.
 
 ### Phase 5 — Dossier médical et analyses (16/12/2026)
 Commit `666d1cf`. Validée et envoyée sur `main` le 16/12/2026. Tests : 28 scénarios / 318 étapes.

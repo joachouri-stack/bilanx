@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useState } from 'react';
-import { MONTHS_FR } from '@bilanx/domain';
+import { MONTHS_FR, SCREENING_SUGGESTIONS } from '@bilanx/domain';
 import { saveCarePlanAction, type FormState } from '@/lib/server/actions';
 import { Alert, SubmitButton } from './forms';
 import { DocIcon } from './documents-icons';
@@ -43,8 +43,12 @@ export interface CarePlanDefaults {
   labAnalyte?: string | null;
 }
 
-/** Créer ou modifier un suivi régulier. */
-export function CarePlanForm({ initial = {}, today }: { initial?: CarePlanDefaults; today: string }) {
+/**
+ * Créer ou modifier un suivi régulier, ou un dépistage (espace Prévention : `category="depistage"`,
+ * retour sur /prevention). La fréquence est toujours choisie par la personne.
+ */
+export function CarePlanForm({ initial = {}, today, category }: { initial?: CarePlanDefaults; today: string; category?: 'depistage' }) {
+  const screening = category === 'depistage';
   const [state, action] = useActionState(saveCarePlanAction, {} as FormState);
   const v = state.values;
   const fe = state.fieldErrors ?? {};
@@ -58,10 +62,27 @@ export function CarePlanForm({ initial = {}, today }: { initial?: CarePlanDefaul
       {initial.labAnalyte && <input type="hidden" name="labAnalyte" value={initial.labAnalyte} />}
       <input type="hidden" name="icon" value={icon} />
       <input type="hidden" name="mode" value={mode} />
+      {screening && <input type="hidden" name="category" value="depistage" />}
+      {screening && <input type="hidden" name="retour" value="prevention" />}
 
       <label className="flex flex-col gap-1 text-sm font-medium">
-        Nom du suivi
-        <input name="label" maxLength={80} required defaultValue={v?.label ?? initial.label} placeholder="ex. Podologue" className={cls(fe.label)} />
+        {screening ? 'Nom du dépistage ou du bilan' : 'Nom du suivi'}
+        <input
+          name="label"
+          maxLength={80}
+          required
+          defaultValue={v?.label ?? initial.label}
+          placeholder={screening ? 'ex. Mammographie' : 'ex. Podologue'}
+          list={screening ? 'depistages-proposes' : undefined}
+          className={cls(fe.label)}
+        />
+        {screening && (
+          <datalist id="depistages-proposes">
+            {SCREENING_SUGGESTIONS.map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
+        )}
         <Err msg={fe.label} />
       </label>
 
@@ -153,7 +174,7 @@ export function CarePlanForm({ initial = {}, today }: { initial?: CarePlanDefaul
         <input name="specialty" maxLength={80} defaultValue={v?.specialty ?? initial.specialty ?? ''} placeholder="ex. Podologue" className={cls()} />
       </label>
 
-      <SubmitButton pendingLabel="Enregistrement…">{initial.id ? 'Enregistrer le suivi' : 'Ajouter ce suivi'}</SubmitButton>
+      <SubmitButton pendingLabel="Enregistrement…">{initial.id ? (screening ? 'Enregistrer le dépistage' : 'Enregistrer le suivi') : screening ? 'Ajouter ce dépistage' : 'Ajouter ce suivi'}</SubmitButton>
     </form>
   );
 }

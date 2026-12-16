@@ -53,7 +53,10 @@ telles qu'enregistrées dans BILANX à la date indiquée dans compte.json.
     journal.csv            repas et événements
     medicaments.csv        traitements prescrits (posologie recopiée, horaires, période, arrêt)
     prises-medicaments.csv prises renseignées (prise / non prise)
+    effets-indesirables.csv effets indésirables déclarés
     rendez-vous.csv        rendez-vous et notes
+    suivis-reguliers.csv   suivis réguliers et dépistages (fréquence choisie, dernier passage)
+    vaccinations.csv       carnet de vaccination (dose, lot, prochain rappel saisi)
     partages.csv           rapports partagés avec des professionnels (destinataire, dates) et journal des accès
     activite-pas.csv       nombre de pas par jour (import Apple Santé)
     salle-de-sport.csv     jours de séance à la salle de sport
@@ -141,6 +144,14 @@ export function createPrivacyService(cfg: PrivacyConfig) {
       ['prevue_le', 'medicament', 'dosage', 'statut', 'notee_prise_le', 'renseignee_le'],
       intakes.map((r) => [r.scheduled_at, r.name, r.strength, r.status, r.taken_at, r.recorded_at]),
     );
+    const effects = await P.withProfileData(actor, profileId, 'medications', 'read', (tx) =>
+      tx`SELECT to_char(e.occurred_on, 'YYYY-MM-DD') AS occurred_on, m.name, e.description, e.severity, e.created_at
+         FROM adverse_effect e LEFT JOIN medication m ON m.id = e.medication_id
+         WHERE e.profile_id = ${profileId} AND e.deleted_at IS NULL ORDER BY e.occurred_on`);
+    files[`${dir}/effets-indesirables.csv`] = csv(
+      ['survenu_le', 'medicament', 'description', 'intensite_0_10', 'note_le'],
+      effects.map((r) => [r.occurred_on, r.name, r.description, r.severity, r.created_at]),
+    );
 
     const [shares, shareAccesses] = await P.withProfileData(actor, profileId, 'reports', 'read', async (tx) => [
       await tx`SELECT s.id, s.recipient, s.created_at, s.expires_at, s.revoked_at, s.max_views, r.period_start::text, r.period_end::text, r.sections
@@ -173,11 +184,18 @@ export function createPrivacyService(cfg: PrivacyConfig) {
     );
 
     const plans = await P.withProfileData(actor, profileId, 'appointments', 'read', (tx) =>
-      tx`SELECT label, specialty, every_months, fixed_month, remind_days, to_char(last_done, 'YYYY-MM-DD') AS last_done, lab_analyte, created_at FROM care_plan
+      tx`SELECT label, specialty, every_months, fixed_month, remind_days, to_char(last_done, 'YYYY-MM-DD') AS last_done, lab_analyte, created_at, category FROM care_plan
          WHERE profile_id = ${profileId} AND deleted_at IS NULL ORDER BY created_at`);
     files[`${dir}/suivis-reguliers.csv`] = csv(
-      ['suivi', 'specialite', 'tous_les_mois', 'mois_fixe', 'rappel_jours_avant', 'dernier_passage', 'analyse_liee', 'ajoute_le'],
-      plans.map((r) => [r.label, r.specialty, r.every_months, r.fixed_month, r.remind_days, r.last_done, r.lab_analyte, r.created_at]),
+      ['suivi', 'specialite', 'tous_les_mois', 'mois_fixe', 'rappel_jours_avant', 'dernier_passage', 'analyse_liee', 'ajoute_le', 'categorie'],
+      plans.map((r) => [r.label, r.specialty, r.every_months, r.fixed_month, r.remind_days, r.last_done, r.lab_analyte, r.created_at, r.category]),
+    );
+    const vaccins = await P.withProfileData(actor, profileId, 'appointments', 'read', (tx) =>
+      tx`SELECT vaccine, to_char(given_on, 'YYYY-MM-DD') AS given_on, dose, lot, to_char(next_due, 'YYYY-MM-DD') AS next_due, note, document_id, created_at FROM vaccination
+         WHERE profile_id = ${profileId} AND deleted_at IS NULL ORDER BY given_on`);
+    files[`${dir}/vaccinations.csv`] = csv(
+      ['vaccin', 'date', 'dose', 'lot', 'prochain_rappel_saisi', 'note', 'document', 'ajoute_le'],
+      vaccins.map((r) => [r.vaccine, r.given_on, r.dose, r.lot, r.next_due, r.note, r.document_id, r.created_at]),
     );
 
     const vitals = await P.withProfileData(actor, profileId, 'vitals', 'read', (tx) =>
@@ -197,8 +215,8 @@ export function createPrivacyService(cfg: PrivacyConfig) {
 
     const docs = await cfg.documents.list(actor, profileId);
     files[`${dir}/documents.csv`] = csv(
-      ['id', 'titre', 'type', 'depose_le', 'date_document', 'emetteur', 'pages', 'statut_lecture'],
-      docs.map((d) => [d.id, d.title, d.kind, d.uploaded_at, d.document_date, d.issuer, d.page_count, d.job_status]),
+      ['id', 'titre', 'type', 'depose_le', 'date_document', 'emetteur', 'pages', 'statut_lecture', 'etiquettes'],
+      docs.map((d) => [d.id, d.title, d.kind, d.uploaded_at, d.document_date, d.issuer, d.page_count, d.job_status, (d.tags ?? []).join(', ')]),
     );
     for (const d of docs) {
       for (const f of await cfg.documents.readFiles(actor, profileId, d.id)) {

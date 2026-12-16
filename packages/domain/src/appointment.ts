@@ -138,6 +138,43 @@ export function buildIcs(a: IcsAppointment): string {
   return `${lines.map(fold).join('\r\n')}\r\n`;
 }
 
+export interface IcsFeedEvent {
+  uid: string;
+  title: string;
+  /** Événement à l'heure (durée en minutes, 30 par défaut)… */
+  startsAt?: Date;
+  durationMinutes?: number;
+  /** …ou sur la journée entière (« AAAA-MM-JJ »). */
+  day?: string;
+  location?: string | null;
+  description?: string | null;
+  reminderMinutes?: number | null;
+}
+
+/**
+ * Calendrier d'abonnement (plusieurs événements). Les journées entières utilisent DTSTART;VALUE=DATE,
+ * la fin étant exclusive (lendemain), comme l'exige iCalendar.
+ */
+export function buildIcsFeed(events: IcsFeedEvent[], opts: { name: string; stamp: Date }): string {
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BILANX//Agenda//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsEscape(opts.name)}`, 'REFRESH-INTERVAL;VALUE=DURATION:PT6H', 'X-PUBLISHED-TTL:PT6H'];
+  for (const e of events) {
+    lines.push('BEGIN:VEVENT', `UID:${e.uid}@bilanx.fr`, `DTSTAMP:${icsDate(opts.stamp)}`);
+    if (e.day) {
+      const next = new Date(Date.parse(`${e.day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+      lines.push(`DTSTART;VALUE=DATE:${e.day.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${next.replace(/-/g, '')}`, 'TRANSP:TRANSPARENT');
+    } else if (e.startsAt) {
+      lines.push(`DTSTART:${icsDate(e.startsAt)}`, `DTEND:${icsDate(new Date(e.startsAt.getTime() + (e.durationMinutes ?? 30) * 60_000))}`);
+    } else continue;
+    lines.push(`SUMMARY:${icsEscape(e.title)}`);
+    if (e.location) lines.push(`LOCATION:${icsEscape(e.location)}`);
+    if (e.description) lines.push(`DESCRIPTION:${icsEscape(e.description)}`);
+    if (e.reminderMinutes) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEscape(e.title)}`, `TRIGGER:-PT${e.reminderMinutes}M`, 'END:VALARM');
+    lines.push('END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  return `${lines.map(fold).join('\r\n')}\r\n`;
+}
+
 // ───────────────────────── Rappels récurrents (traitements) ─────────────────────────
 function offsetStr(ms: number): string {
   const m = Math.round(ms / 60_000);

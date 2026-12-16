@@ -62,6 +62,7 @@ export const NAV_MODULES: Record<string, ModuleKey> = {
   '/documents': 'documents',
   '/ordonnances': 'documents',
   '/rendez-vous': 'appointments',
+  '/prevention': 'appointments',
   '/contacts': 'appointments',
   '/rapports': 'reports',
 };

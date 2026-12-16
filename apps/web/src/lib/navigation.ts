@@ -53,6 +53,7 @@ export const NAV: NavItem[] = [
   { href: '/analyses', label: 'Analyses', short: 'Analyses', icon: 'flask', status: 'available', group: 'main', section: 'dossier' },
   { href: '/rendez-vous', label: 'Rendez-vous', short: 'RDV', icon: 'calendar', status: 'available', group: 'main', section: 'agenda' },
   { href: '/rendez-vous#mes-suivis', label: 'Suivis réguliers', short: 'Suivis', icon: 'clock', status: 'available', group: 'main', section: 'agenda' },
+  { href: '/prevention', label: 'Prévention', short: 'Prévention', icon: 'shield', status: 'available', group: 'main', section: 'agenda' },
   { href: '/contacts', label: 'Contacts', short: 'Contacts', icon: 'contact', status: 'available', group: 'main', section: 'agenda' },
   { href: '/rapports', label: 'Partager avec un soignant', short: 'Partager', icon: 'share', status: 'available', group: 'main', section: 'rapports' },
   { href: '/identifiants', label: 'Mes identifiants', short: 'Identifiants', icon: 'key', status: 'available', group: 'account' },

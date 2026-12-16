@@ -24,6 +24,8 @@ import {
   glucose,
   appointments,
   carePlans,
+  vaccinations,
+  calendarFeed,
   vitals,
   contacts,
   auth,
@@ -1247,6 +1249,9 @@ export async function clearActivityAction(): Promise<void> {
 
 // ───────────────────────── Suivis réguliers ─────────────────────────
 const intOrNull = (v: string) => (v.trim() === '' ? null : Number(v));
+/** Retour après un suivi : rendez-vous (par défaut) ou espace Prévention pour les dépistages. */
+const planBack = (fd: FormData, ok?: string) =>
+  str(fd, 'retour') === 'prevention' ? `/prevention${ok ? `?suivi_ok=${ok}` : ''}#depistages` : `/rendez-vous${ok ? `?suivi_ok=${ok}` : ''}#mes-suivis`;
 
 /** Créer ou modifier un suivi régulier (fréquence en mois, ou chaque année à un mois donné). */
 export async function saveCarePlanAction(_: FormState, fd: FormData): Promise<FormState> {
@@ -1277,6 +1282,7 @@ export async function saveCarePlanAction(_: FormState, fd: FormData): Promise<Fo
         remindDays: intOrNull(values.remindDays) ?? 30,
         lastDone: values.lastDone || null,
         labAnalyte: str(fd, 'labAnalyte') || null,
+        category: str(fd, 'category') || null,
       },
       id,
     );
@@ -1286,8 +1292,9 @@ export async function saveCarePlanAction(_: FormState, fd: FormData): Promise<Fo
   }
   if (!r.ok) return { attempt: crypto.randomUUID(), fieldErrors: r.errors, errors: { form: 'Vérifiez les champs signalés.' }, values };
   revalidatePath('/rendez-vous');
+  revalidatePath('/prevention');
   revalidatePath('/tableau-de-bord');
-  redirect(`/rendez-vous?suivi_ok=${id ? 'modifie' : 'cree'}#mes-suivis`);
+  redirect(planBack(fd, id ? 'modifie' : 'cree'));
 }
 
 /** Démarrage : ajoute les suivis proposés cochés (avec, si connue, la date du dernier passage). */
@@ -1308,16 +1315,79 @@ export async function setCarePlanLastDoneAction(fd: FormData): Promise<void> {
   const ctx = await appContext();
   if (ctx.active.kind === 'real') await carePlans().setLastDone(ctx.user, ctx.active.access.profileId, str(fd, 'id'), str(fd, 'lastDone') || null);
   revalidatePath('/tableau-de-bord');
-  redirect('/rendez-vous#mes-suivis');
+  redirect(planBack(fd));
 }
 
 export async function deleteCarePlanAction(fd: FormData): Promise<void> {
   const ctx = await appContext();
   if (ctx.active.kind === 'real') await carePlans().remove(ctx.user, ctx.active.access.profileId, str(fd, 'id'));
   revalidatePath('/tableau-de-bord');
-  redirect('/rendez-vous?suivi_ok=supprime#mes-suivis');
+  redirect(planBack(fd, 'supprime'));
 }
 
+
+// ───────────────────────── Prévention : vaccinations ─────────────────────────
+/** Ajouter ou corriger une dose (vaccin, date, dose, lot, prochain rappel saisi par la personne). */
+export async function saveVaccinationAction(_: FormState, fd: FormData): Promise<FormState> {
+  const ctx = await appContext();
+  const values = {
+    vaccine: str(fd, 'vaccine'),
+    givenOn: str(fd, 'givenOn'),
+    dose: str(fd, 'dose'),
+    lot: str(fd, 'lot'),
+    note: str(fd, 'note'),
+    nextDue: str(fd, 'nextDue'),
+    remindDays: str(fd, 'remindDays'),
+    documentId: str(fd, 'documentId'),
+  };
+  if (ctx.active.kind !== 'real') return { errors: { form: 'Le profil de démonstration est en lecture seule.' }, values };
+  const id = str(fd, 'id') || undefined;
+  let r;
+  try {
+    r = await vaccinations().save(
+      ctx.user,
+      ctx.active.access.profileId,
+      { ...values, remindDays: values.remindDays ? Number(values.remindDays) : 30, documentId: values.documentId || null },
+      id,
+    );
+  } catch (e) {
+    if (e instanceof ForbiddenError) return { attempt: crypto.randomUUID(), errors: { form: e.message }, values };
+    throw e;
+  }
+  if (!r.ok) return { attempt: crypto.randomUUID(), fieldErrors: r.errors, errors: { form: 'Vérifiez les champs signalés.' }, values };
+  revalidatePath('/prevention');
+  redirect(`/prevention?vaccin=${id ? 'modifie' : 'ajoute'}#vaccinations`);
+}
+
+export async function deleteVaccinationAction(fd: FormData): Promise<void> {
+  const ctx = await appContext();
+  if (ctx.active.kind === 'real') await vaccinations().remove(ctx.user, ctx.active.access.profileId, str(fd, 'id'));
+  revalidatePath('/prevention');
+  redirect('/prevention?vaccin=supprime#vaccinations');
+}
+
+// ───────────────────────── Abonnement agenda ─────────────────────────
+/** Nouveau lien privé (l'ancien est révoqué). Le lien n'est affiché qu'une fois. */
+export async function createCalendarFeedAction(_: FormState, fd: FormData): Promise<FormState> {
+  const ctx = await appContext();
+  if (ctx.active.kind !== 'real') return { errors: { form: 'Indisponible sur le profil de démonstration.' } };
+  try {
+    const token = await calendarFeed().create(ctx.user, ctx.active.access.profileId, fd.get('details') === 'on');
+    const base = (process.env.BILANX_APP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+    revalidatePath('/rendez-vous');
+    return { ok: true, attempt: crypto.randomUUID(), message: `${base}/api/agenda/${token}` };
+  } catch (e) {
+    if (e instanceof ForbiddenError) return { errors: { form: e.message } };
+    throw e;
+  }
+}
+
+export async function revokeCalendarFeedAction(): Promise<void> {
+  const ctx = await appContext();
+  if (ctx.active.kind === 'real') await calendarFeed().revoke(ctx.user, ctx.active.access.profileId);
+  revalidatePath('/rendez-vous');
+  redirect('/rendez-vous?agenda=revoque#abonnement-agenda');
+}
 
 // ───────────────────────── Indicateurs de santé ─────────────────────────
 /** Nouvelle mesure (tension, fréquence cardiaque…) à la date et à l'heure indiquées (heure de Paris). */

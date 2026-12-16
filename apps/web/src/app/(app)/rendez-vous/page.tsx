@@ -2,11 +2,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { DEMO_NEXT_APPOINTMENT, DEMO_TIMEZONE } from '@/lib/demo-data';
 import { appContext, moduleAllowed } from '@/lib/server/context';
-import { appointments, carePlans, contacts } from '@/lib/server/auth';
+import { appointments, calendarFeed, carePlans, contacts } from '@/lib/server/auth';
+import { CalendarFeedCard } from '@/components/calendar-feed-card';
 import type { AppointmentRow, CarePlanRow, ContactRow } from '@bilanx/records';
 import { CARE_PLAN_PRESETS, carePlanFrequency } from '@bilanx/domain';
-import { addCarePlanPresetsAction, deleteCarePlanAction, setCarePlanLastDoneAction } from '@/lib/server/actions';
+import { addCarePlanPresetsAction } from '@/lib/server/actions';
 import { CarePlanForm } from '@/components/care-plan-form';
+import { dayFr, PlanIcon, planStatus, PlansList } from '@/components/care-plans-list';
 import { DocIcon } from '@/components/documents-icons';
 import type { DocCategoryIcon } from '@/lib/document-categories';
 import { Meta, PageHeader, buttonClass } from '@/components/ui';
@@ -143,56 +145,12 @@ function NextCard({
 }
 
 // ───────────────────────── Suivis réguliers ─────────────────────────
-const dayFr = (iso: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) =>
-  new Intl.DateTimeFormat('fr-FR', { ...opts, timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`)).replace('.', '');
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Contact du carnet qui correspond au suivi (spécialité ou nom du suivi). */
 function contactFor(p: CarePlanRow, list: ContactRow[]): ContactRow | null {
   const keys = [p.specialty, p.label].filter(Boolean).map((k) => fold(k!).slice(0, 6));
   return list.find((c) => c.specialty && keys.some((k) => fold(c.specialty!).includes(k) || k.includes(fold(c.specialty!).slice(0, 6)))) ?? null;
-}
-
-const PLAN_TONE: Record<string, string> = {
-  drop: 'bg-glucose-2 text-glucose',
-  flask: 'bg-glucose-2 text-glucose',
-  foot: 'bg-sage-2 text-sage',
-  vessel: 'bg-red-2 text-red',
-  tooth: 'bg-indigo-2 text-indigo',
-  eye: 'bg-indigo-2 text-indigo',
-  heart: 'bg-rose-2 text-rose',
-  brain: 'bg-violet-2 text-violet',
-  ear: 'bg-amber-2 text-amber',
-  kidney: 'bg-petrol-2 text-petrol',
-};
-const planTone = (icon: string) => PLAN_TONE[icon] ?? 'bg-violet-2 text-violet';
-
-function PlanIcon({ p, size = 'size-11' }: { p: { icon: string }; size?: string }) {
-  return (
-    <span className={`grid ${size} shrink-0 place-items-center rounded-2xl ${planTone(p.icon)}`} aria-hidden>
-      <DocIcon name={p.icon as DocCategoryIcon} className="size-[22px]" />
-    </span>
-  );
-}
-
-/** État en mots : « En retard de 5 jours », « À prendre avant le 5 déc. », « RDV pris le 2 févr. »… */
-function planStatus(p: CarePlanRow): { text: string; short: string; sub: string; tone: string; bar: string } {
-  const d = p.daysToDue ?? 0;
-  if (p.status === 'booked' && p.nextAppointment) {
-    const on = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: DEMO_TIMEZONE }).format(p.nextAppointment.startsAt).replace('.', '');
-    return { text: `RDV pris le ${on}`, short: on, sub: 'RDV pris', tone: 'text-go', bar: 'bg-go' };
-  }
-  if (p.status === 'late') return { text: `En retard de ${-d} jour${-d > 1 ? 's' : ''}`, short: `+${-d} j`, sub: 'en retard', tone: 'text-red', bar: 'bg-red' };
-  if (p.status === 'soon') return { text: `À prendre avant le ${dayFr(p.due!)}`, short: `${d} j`, sub: `avant le ${dayFr(p.due!)}`, tone: 'text-amber', bar: 'bg-amber' };
-  if (p.status === 'unknown') return { text: 'Dernier passage à indiquer', short: '?', sub: 'à compléter', tone: 'text-ink-2', bar: 'bg-ink-3' };
-  const months = Math.round(d / 30);
-  return {
-    text: `Prochain vers ${dayFr(p.due!, { month: 'long', year: 'numeric' })}`,
-    short: dayFr(p.due!, { month: 'short' }).replace(/^./, (c) => c.toUpperCase()),
-    sub: months >= 1 ? `dans ~${months} mois` : `dans ${d} jours`,
-    tone: 'text-ink',
-    bar: 'bg-ink-3',
-  };
 }
 
 /** Anneau du résumé : un arc par état (à jour, à prendre, en retard, à compléter). */
@@ -383,85 +341,6 @@ function Timeline({ upcoming, plans, today }: { upcoming: AppointmentRow[]; plan
 }
 
 /** Liste des suivis : barre de progression depuis le dernier passage (trait = jour du rappel), modification. */
-function PlansList({ plans, today, canWrite }: { plans: CarePlanRow[]; today: string; canWrite: boolean }) {
-  return (
-    <ul className="divide-y divide-line">
-      {plans.map((p) => {
-        const st = planStatus(p);
-        return (
-          <li key={p.id} className="py-3 first:pt-0 last:pb-0">
-            <details className="group">
-              <summary className="flex cursor-pointer list-none flex-col gap-2 [&::-webkit-details-marker]:hidden">
-                <span className="flex items-center gap-3">
-                  <PlanIcon p={p} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold leading-tight">{p.label}</span>
-                    <span className="block text-[13px] text-ink-3">{carePlanFrequency(p)}</span>
-                  </span>
-                  <span className={`shrink-0 text-right font-bold tabular ${st.tone}`}>
-                    {st.short}
-                    <span className="block text-[12px] font-medium text-ink-3">{st.sub}</span>
-                  </span>
-                </span>
-                {p.progress !== null && (
-                  <span className="relative ml-14 block h-2 rounded-full bg-surface-2" aria-hidden>
-                    <span className={`absolute inset-y-0 left-0 rounded-full ${st.bar}`} style={{ width: `${Math.max(4, p.progress * 100)}%` }} />
-                    {p.remindAt !== null && <span className="absolute -top-1 h-4 w-0.5 rounded bg-ink-3" style={{ left: `${p.remindAt * 100}%` }} />}
-                  </span>
-                )}
-              </summary>
-              <div className="mt-3 rounded-2xl border border-line p-3">
-                {p.status === 'unknown' && canWrite && (
-                  <form action={setCarePlanLastDoneAction} className="mb-3 flex items-end gap-2">
-                    <input type="hidden" name="id" value={p.id} />
-                    <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-medium">
-                      Date du dernier passage
-                      <input type="date" name="lastDone" max={today} required className="min-h-11 w-full rounded-xl border border-line bg-surface px-3" />
-                    </label>
-                    <button type="submit" className={buttonClass({ variant: 'primary' })}>
-                      OK
-                    </button>
-                  </form>
-                )}
-                <p className="mb-3 text-sm text-ink-2">
-                  {p.lastDone
-                    ? `Dernier passage : ${dayFr(p.lastDone, { day: 'numeric', month: 'long', year: 'numeric' })}${p.lastDoneSource === 'lab' ? ' (dernière analyse)' : p.lastDoneSource === 'appointment' ? ' (rendez-vous)' : ''}.`
-                    : 'Dernier passage inconnu.'}
-                  {p.due ? ` Échéance : ${dayFr(p.due, { day: 'numeric', month: 'long', year: 'numeric' })}, rappel le ${dayFr(p.remindOn!, { day: 'numeric', month: 'long' })}.` : ''}
-                </p>
-                {canWrite && (
-                  <>
-                    <CarePlanForm
-                      today={today}
-                      initial={{
-                        id: p.id,
-                        label: p.label,
-                        icon: p.icon,
-                        specialty: p.specialty ?? '',
-                        everyMonths: p.everyMonths,
-                        fixedMonth: p.fixedMonth,
-                        remindDays: p.remindDays,
-                        lastDone: p.lastDoneManual,
-                        labAnalyte: p.labAnalyte,
-                      }}
-                    />
-                    <form action={deleteCarePlanAction} className="mt-2">
-                      <input type="hidden" name="id" value={p.id} />
-                      <button type="submit" className={buttonClass({ variant: 'ghost', className: 'w-full text-red' })}>
-                        Supprimer ce suivi
-                      </button>
-                    </form>
-                  </>
-                )}
-              </div>
-            </details>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 /** Démarrage : suivis proposés, à cocher, avec la date du dernier passage si connue. */
 function Starter({ today }: { today: string }) {
   return (
@@ -495,7 +374,7 @@ function Starter({ today }: { today: string }) {
   );
 }
 
-export default async function AppointmentsPage({ searchParams }: { searchParams: Promise<{ supprime?: string; suivi?: string; suivi_ok?: string }> }) {
+export default async function AppointmentsPage({ searchParams }: { searchParams: Promise<{ supprime?: string; suivi?: string; suivi_ok?: string; agenda?: string }> }) {
   const ctx = await appContext();
   const name = ctx.active.kind === 'real' ? ctx.active.access.displayName : 'Claire';
   if (!moduleAllowed(ctx.active, 'appointments')) return <ModuleForbidden title="Rendez-vous" profileName={name} />;
@@ -521,17 +400,20 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
   }
   const canWrite = moduleAllowed(ctx.active, 'appointments', 'write');
   const pid = ctx.active.access.profileId;
-  const [{ upcoming, past }, plans, book] = await Promise.all([
+  const [{ upcoming, past }, plans, book, feed] = await Promise.all([
     appointments().list(ctx.user, pid),
     carePlans().list(ctx.user, pid),
     contacts()
       .list(ctx.user, pid)
       .catch(() => [] as ContactRow[]),
+    calendarFeed().current(ctx.user, pid),
   ]);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: DEMO_TIMEZONE }).format(now);
   const [next, ...later] = upcoming;
   // « À faire » : en retard d'abord, puis à prendre (échéance la plus proche d'abord).
   const todo = plans.filter((p) => p.status === 'late' || p.status === 'soon').sort((a, b) => (a.daysToDue ?? 0) - (b.daysToDue ?? 0));
+  // Les dépistages se gèrent dans l'espace Prévention ; ils restent dans « À faire » et le calendrier.
+  const suivis = plans.filter((p) => p.category !== 'depistage');
   // « RDV pris » depuis une carte : formulaire présélectionné sur ce suivi.
   const fromPlan = plans.find((p) => p.id === sp.suivi) ?? null;
 
@@ -589,9 +471,9 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
               Mes suivis
             </h2>
             <div className={`${card} p-4`}>
-              {plans.length ? (
+              {suivis.length ? (
                 <>
-                  <PlansList plans={plans} today={today} canWrite={canWrite} />
+                  <PlansList plans={suivis} today={today} canWrite={canWrite} />
                   {canWrite && (
                     <details className="group mt-3">
                       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-center gap-1.5 rounded-2xl border-[1.5px] border-dashed border-line font-semibold text-petrol [&::-webkit-details-marker]:hidden">
@@ -611,6 +493,11 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
                 <p className="text-ink-2">Aucun suivi régulier.</p>
               )}
             </div>
+            <Link href="/prevention" className="mt-2 flex min-h-11 items-center gap-2 px-1 text-sm font-medium text-petrol">
+              <Icon name="shield" className="size-4" />
+              Dépistages et vaccinations : espace Prévention
+              <Icon name="chevronRight" className="size-4" />
+            </Link>
           </section>
 
           {past.length > 0 && (
@@ -626,6 +513,34 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
               <ul className="border-t border-line px-4 pb-2 pt-1">{past.map((a) => <Row key={a.id} a={a} now={now} past />)}</ul>
             </details>
           )}
+
+          <Disclosure
+            id="abonnement-agenda"
+            className={`group scroll-mt-20 ${card}`}
+            initialOpen={!!sp.agenda}
+            summary={
+              <summary className={panelSummary}>
+                <span className="grid size-9 place-items-center rounded-full bg-petrol-2 text-petrol" aria-hidden>
+                  <Icon name="calendar" className="size-5" />
+                </span>
+                <h2 className="flex-1 font-semibold">Abonnement agenda</h2>
+                {feed && <span className="text-sm text-go">actif</span>}
+                <Icon name="chevronDown" className="size-5 text-ink-3 transition-transform group-open:rotate-180" />
+              </summary>
+            }
+          >
+            <div className="border-t border-line p-4">
+              {sp.agenda === 'revoque' && (
+                <p role="status" className="mb-3 rounded-xl bg-sage-2 px-4 py-3 text-sm">
+                  Lien désactivé : votre agenda ne recevra plus de mises à jour.
+                </p>
+              )}
+              <CalendarFeedCard
+                canUse
+                current={feed ? { details: feed.details, createdAt: feed.createdAt.toISOString(), lastUsedAt: feed.lastUsedAt?.toISOString() ?? null } : null}
+              />
+            </div>
+          </Disclosure>
         </div>
 
         {canWrite && (

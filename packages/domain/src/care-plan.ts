@@ -16,7 +16,11 @@ export interface CarePlanInput {
   remindDays?: number | null;
   lastDone?: string | null;
   labAnalyte?: string | null;
+  /** « suivi » (par défaut) ou « depistage » (espace Prévention). */
+  category?: string | null;
 }
+
+export type CarePlanCategory = 'suivi' | 'depistage';
 
 export interface CarePlanValue {
   label: string;
@@ -27,6 +31,7 @@ export interface CarePlanValue {
   remindDays: number;
   lastDone: string | null;
   labAnalyte: string | null;
+  category: CarePlanCategory;
 }
 
 export type CarePlanErrors = Partial<Record<'label' | 'frequency' | 'remindDays' | 'lastDone', string>>;
@@ -63,6 +68,7 @@ export function validateCarePlan(input: CarePlanInput, today: string): { ok: tru
       remindDays: remind,
       lastDone,
       labAnalyte: input.labAnalyte?.trim().slice(0, 40) || null,
+      category: input.category === 'depistage' ? 'depistage' : 'suivi',
     },
   };
 }

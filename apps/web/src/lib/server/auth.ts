@@ -35,6 +35,10 @@ import {
   type MedicationsService,
   type SharingService,
   type RemindersService,
+  createVaccinationsService,
+  type VaccinationsService,
+  createCalendarFeedService,
+  type CalendarFeedService,
 } from '@bilanx/records';
 import { createDocumentsService, type DocumentsService } from '@bilanx/documents';
 import { createPrivacyService, type PrivacyService } from '@bilanx/privacy';
@@ -43,7 +47,7 @@ import { createPrivacyService, type PrivacyService } from '@bilanx/privacy';
  * Accès serveur uniquement (Server Components, Server Actions).
  * Un seul service par processus, conservé entre les rechargements à chaud en développement.
  */
-const globalForAuth = globalThis as unknown as { bilanxAuth?: AuthService; bilanxProfiles?: ProfilesService; bilanxSql?: Sql; bilanxLab?: LabService; bilanxDocs?: DocumentsService; bilanxInsulin?: InsulinService; bilanxJournal?: JournalService; bilanxAppointments?: AppointmentsService; bilanxContacts?: ContactsService; bilanxCarePlans?: CarePlansService; bilanxVitals?: VitalsService; bilanxPrivacy?: PrivacyService; bilanxActivity?: ActivityService; bilanxGym?: GymService; bilanxGlucose?: GlucoseService; bilanxMedications?: MedicationsService; bilanxSharing?: SharingService; bilanxReminders?: RemindersService; bilanxApiTokens?: ApiTokenService; bilanxLibre?: LibreLinkService; bilanxWeight?: WeightService; bilanxVault?: VaultService };
+const globalForAuth = globalThis as unknown as { bilanxAuth?: AuthService; bilanxProfiles?: ProfilesService; bilanxSql?: Sql; bilanxLab?: LabService; bilanxDocs?: DocumentsService; bilanxInsulin?: InsulinService; bilanxJournal?: JournalService; bilanxAppointments?: AppointmentsService; bilanxContacts?: ContactsService; bilanxCarePlans?: CarePlansService; bilanxVitals?: VitalsService; bilanxPrivacy?: PrivacyService; bilanxActivity?: ActivityService; bilanxGym?: GymService; bilanxGlucose?: GlucoseService; bilanxMedications?: MedicationsService; bilanxSharing?: SharingService; bilanxReminders?: RemindersService; bilanxApiTokens?: ApiTokenService; bilanxLibre?: LibreLinkService; bilanxWeight?: WeightService; bilanxVault?: VaultService; bilanxVaccinations?: VaccinationsService; bilanxCalendarFeed?: CalendarFeedService };
 
 function sql(): Sql {
   globalForAuth.bilanxSql ??= createAppSql();
@@ -90,6 +94,18 @@ export function contacts(): ContactsService {
 export function carePlans(): CarePlansService {
   globalForAuth.bilanxCarePlans ??= createCarePlansService({ profiles: profiles() });
   return globalForAuth.bilanxCarePlans;
+}
+
+/** Carnet de vaccination (mêmes droits que les rendez-vous). */
+export function vaccinations(): VaccinationsService {
+  globalForAuth.bilanxVaccinations ??= createVaccinationsService({ profiles: profiles() });
+  return globalForAuth.bilanxVaccinations;
+}
+
+/** Abonnement agenda (.ics) par lien privé. */
+export function calendarFeed(): CalendarFeedService {
+  globalForAuth.bilanxCalendarFeed ??= createCalendarFeedService({ sql: sql(), profiles: profiles() });
+  return globalForAuth.bilanxCalendarFeed;
 }
 
 /** Indicateurs de santé ponctuels (tension, fréquence cardiaque, température…). */
