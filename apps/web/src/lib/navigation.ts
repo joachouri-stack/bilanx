@@ -2,9 +2,20 @@ import type { IconName } from '@/components/icon';
 
 export type NavStatus = 'available' | 'planned';
 
-/** Rubriques du menu, dans l'ordre d'affichage (organigramme cible). */
-export const NAV_SECTIONS = ['Suivi', 'Traitements', 'Documents'] as const;
-export type NavSection = (typeof NAV_SECTIONS)[number];
+/**
+ * Catégories du menu, dans l'ordre d'affichage (mission d'évolution, phase 2). Chaque catégorie est repliable ;
+ * elle regroupe des pages existantes sans dupliquer leurs données.
+ */
+export const NAV_SECTIONS = [
+  { key: 'indicateurs', label: 'Indicateurs de santé', icon: 'chart' },
+  { key: 'activite', label: 'Activité physique', icon: 'steps' },
+  { key: 'traitements', label: 'Traitements', icon: 'pill' },
+  { key: 'quotidien', label: 'Suivi quotidien', icon: 'journal' },
+  { key: 'dossier', label: 'Dossier médical', icon: 'folder' },
+  { key: 'agenda', label: 'Agenda et prévention', icon: 'calendar' },
+  { key: 'rapports', label: 'Rapports', icon: 'share' },
+] as const satisfies readonly { key: string; label: string; icon: IconName }[];
+export type NavSection = (typeof NAV_SECTIONS)[number]['key'];
 
 export interface NavItem {
   href: string;
@@ -20,27 +31,27 @@ export interface NavItem {
 }
 
 /**
- * Menu principal, dans l'ordre d'affichage :
- * Accueil ; Suivi (Glycémie, HbA1c, Analyses, Activité, Salle de sport, Poids, Journal) ; Traitements (Médicaments, Insuline) ; Rendez-vous ; Contacts ;
- * Documents (Documents, Ordonnances, Partager avec un soignant) ; puis le compte (Famille & profils, Paramètres).
+ * Menu principal : Accueil, puis les catégories (voir NAV_SECTIONS), puis le compte.
+ * Les liens avec une ancre (« Suivis réguliers ») mènent à une partie d'une page existante.
  * La route /assistant (prévue) existe toujours mais n'est plus dans le menu.
  */
 export const NAV: NavItem[] = [
   { href: '/tableau-de-bord', label: 'Accueil', short: 'Accueil', icon: 'home', status: 'available', group: 'main' },
-  { href: '/glycemie', label: 'Glycémie', short: 'Glycémie', icon: 'drop', status: 'available', group: 'main', section: 'Suivi' },
-  { href: '/hba1c', label: 'HbA1c', short: 'HbA1c', icon: 'flask', status: 'available', group: 'main', section: 'Suivi' },
-  { href: '/analyses', label: 'Analyses', short: 'Analyses', icon: 'flask', status: 'available', group: 'main', section: 'Suivi' },
-  { href: '/activite', label: 'Activité', short: 'Activité', icon: 'steps', status: 'available', group: 'main', section: 'Suivi' },
-  { href: '/salle-de-sport', label: 'Salle de sport', short: 'Sport', icon: 'dumbbell', status: 'available', group: 'main', section: 'Suivi' },
-  { href: '/poids', label: 'Poids', short: 'Poids', icon: 'scale', status: 'available', group: 'main', section: 'Suivi' },
-  { href: '/journal', label: 'Journal', short: 'Journal', icon: 'journal', status: 'available', group: 'main', section: 'Suivi' },
-  { href: '/medicaments', label: 'Médicaments', short: 'Médicaments', icon: 'pill', status: 'available', group: 'main', section: 'Traitements' },
-  { href: '/traitements', label: 'Insuline', short: 'Insuline', icon: 'syringe', status: 'available', group: 'main', section: 'Traitements' },
-  { href: '/rendez-vous', label: 'Rendez-vous', short: 'RDV', icon: 'calendar', status: 'available', group: 'main' },
-  { href: '/contacts', label: 'Contacts', short: 'Contacts', icon: 'contact', status: 'available', group: 'main' },
-  { href: '/documents', label: 'Documents', short: 'Documents', icon: 'folder', status: 'available', group: 'main', section: 'Documents' },
-  { href: '/ordonnances', label: 'Ordonnances', short: 'Ordonnances', icon: 'prescription', status: 'available', group: 'main', section: 'Documents' },
-  { href: '/rapports', label: 'Partager avec un soignant', short: 'Partager', icon: 'share', status: 'available', group: 'main', section: 'Documents' },
+  { href: '/glycemie', label: 'Glycémie', short: 'Glycémie', icon: 'drop', status: 'available', group: 'main', section: 'indicateurs' },
+  { href: '/hba1c', label: 'HbA1c', short: 'HbA1c', icon: 'flask', status: 'available', group: 'main', section: 'indicateurs' },
+  { href: '/poids', label: 'Poids', short: 'Poids', icon: 'scale', status: 'available', group: 'main', section: 'indicateurs' },
+  { href: '/activite', label: 'Pas et activité', short: 'Activité', icon: 'steps', status: 'available', group: 'main', section: 'activite' },
+  { href: '/salle-de-sport', label: 'Salle de sport', short: 'Sport', icon: 'dumbbell', status: 'available', group: 'main', section: 'activite' },
+  { href: '/medicaments', label: 'Médicaments', short: 'Médicaments', icon: 'pill', status: 'available', group: 'main', section: 'traitements' },
+  { href: '/traitements', label: 'Insuline', short: 'Insuline', icon: 'syringe', status: 'available', group: 'main', section: 'traitements' },
+  { href: '/journal', label: 'Journal (repas, symptômes…)', short: 'Journal', icon: 'journal', status: 'available', group: 'main', section: 'quotidien' },
+  { href: '/documents', label: 'Documents', short: 'Documents', icon: 'folder', status: 'available', group: 'main', section: 'dossier' },
+  { href: '/ordonnances', label: 'Ordonnances', short: 'Ordonnances', icon: 'prescription', status: 'available', group: 'main', section: 'dossier' },
+  { href: '/analyses', label: 'Analyses', short: 'Analyses', icon: 'flask', status: 'available', group: 'main', section: 'dossier' },
+  { href: '/rendez-vous', label: 'Rendez-vous', short: 'RDV', icon: 'calendar', status: 'available', group: 'main', section: 'agenda' },
+  { href: '/rendez-vous#mes-suivis', label: 'Suivis réguliers', short: 'Suivis', icon: 'clock', status: 'available', group: 'main', section: 'agenda' },
+  { href: '/contacts', label: 'Contacts', short: 'Contacts', icon: 'contact', status: 'available', group: 'main', section: 'agenda' },
+  { href: '/rapports', label: 'Partager avec un soignant', short: 'Partager', icon: 'share', status: 'available', group: 'main', section: 'rapports' },
   { href: '/identifiants', label: 'Mes identifiants', short: 'Identifiants', icon: 'key', status: 'available', group: 'account' },
   { href: '/famille', label: 'Famille & profils', short: 'Famille', icon: 'family', status: 'available', group: 'account' },
   { href: '/parametres', label: 'Paramètres', short: 'Paramètres', icon: 'settings', status: 'available', group: 'account' },

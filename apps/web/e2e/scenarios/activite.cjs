@@ -68,6 +68,6 @@ await step('poids : carte du tableau de bord sans saisie, toute la carte mène �
  await A.locator('summary[aria-label^="Supprimer la pesée"]').first().click();await A.getByRole('button',{name:'Confirmer la suppression'}).first().click();await A.waitForLoadState('networkidle');
  await A.goto(B+'/poids');if(await A.locator('.card',{has:A.getByRole('heading',{name:'Historique'})}).locator('li').count()!==1)throw Error('suppression');
  if(psql(`select count(*) from weight_entry`)==='0')throw Error('rien en base')});
-await step('démonstration : pas fictifs',async()=>{await A.locator('aside summary').click();await A.locator('aside').getByRole('button',{name:/Claire/}).click();await A.getByText('Profil de démonstration —').waitFor();await A.goto(B+'/activite');await A.getByText('Démonstration (données fictives)').waitFor()});
+await step('démonstration : pas fictifs',async()=>{await A.locator('aside details[data-profils] > summary').click();await A.locator('aside').getByRole('button',{name:/Claire/}).click();await A.getByText('Profil de démonstration —').waitFor();await A.goto(B+'/activite');await A.getByText('Démonstration (données fictives)').waitFor()});
 const m=await b.newPage({viewport:{width:390,height:844},isMobile:true});await m.context().addCookies(await A.context().cookies());await m.goto(B+'/activite?vue=mois');console.log('mobile scrollWidth',await m.evaluate(()=>document.documentElement.scrollWidth));
 await b.close()})();

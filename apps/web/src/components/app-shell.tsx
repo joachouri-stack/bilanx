@@ -47,7 +47,7 @@ export function AppShell({
   const pathname = usePathname();
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const active = profiles.find((p) => p.id === activeId) ?? profiles[0]!;
-  const main = NAV.filter((n) => n.group === 'main' && !hidden.includes(n.href));
+  const main = NAV.filter((n) => n.group === 'main' && !hidden.includes(n.href.split('#')[0]!));
   const account = NAV.filter((n) => n.group === 'account');
   const quick = QUICK_ADD.filter((q) => !hidden.includes(q.base));
   const [sheet, setSheet] = useState<'menu' | 'add' | 'profile' | 'scan' | null>(null);
@@ -327,7 +327,7 @@ function ProfileSwitcher({ profiles, active }: { profiles: ShellProfile[]; activ
     };
   }, []);
   return (
-    <details ref={ref} className="group relative">
+    <details ref={ref} className="group relative" data-profils>
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-2xl bg-surface-2 p-2.5 [&::-webkit-details-marker]:hidden">
         <Avatar p={active} />
         <span className="min-w-0 flex-1">
@@ -484,6 +484,45 @@ function Favorites({ items, isActive, onNavigate, large = false }: { items: NavI
 }
 
 /** Menu par rubriques : les éléments consécutifs d'une même rubrique sont regroupés sous son titre, puis le compte. */
+const SECTIONS_KEY = 'bilanx_menu_replie';
+
+/** Catégories repliées par l'utilisateur (mémorisées sur l'appareil, partagées entre menu latéral et feuille). */
+function useCollapsed(): [Set<string>, (key: string, collapsed: boolean) => void] {
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    const read = () => {
+      try {
+        const v = JSON.parse(window.localStorage.getItem(SECTIONS_KEY) ?? '[]');
+        setCollapsed(new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []));
+      } catch {
+        /* stockage indisponible : tout reste ouvert */
+      }
+    };
+    read();
+    window.addEventListener('bilanx-menu', read);
+    return () => window.removeEventListener('bilanx-menu', read);
+  }, []);
+  const set = (key: string, c: boolean) => {
+    setCollapsed((cur) => {
+      const next = new Set(cur);
+      if (c) next.add(key);
+      else next.delete(key);
+      try {
+        window.localStorage.setItem(SECTIONS_KEY, JSON.stringify([...next]));
+      } catch {
+        /* stockage indisponible : vaut pour cette visite */
+      }
+      return next;
+    });
+    window.setTimeout(() => window.dispatchEvent(new Event('bilanx-menu')), 0);
+  };
+  return [collapsed, set];
+}
+
+/**
+ * Menu par catégories repliables (Indicateurs de santé, Activité physique, Traitements…), puis le compte.
+ * Tout est ouvert par défaut ; une catégorie repliée le reste sur cet appareil, sauf si elle contient la page affichée.
+ */
 function NavGroups({
   main,
   account,
@@ -498,27 +537,37 @@ function NavGroups({
   /** Feuille du téléphone : liens de 48 px. */
   large?: boolean;
 }) {
-  const blocks: { section?: string; items: NavItem[] }[] = [];
-  for (const n of main) {
-    const last = blocks.at(-1);
-    if (last && n.section && last.section === n.section) last.items.push(n);
-    else blocks.push({ section: n.section, items: [n] });
-  }
+  const [collapsed, setCollapsed] = useCollapsed();
   const link = (n: NavItem) => <NavLink key={n.href} item={n} active={isActive(n.href)} onNavigate={onNavigate} large={large} />;
+  const loose = main.filter((n) => !n.section);
   return (
     <div className="flex flex-col gap-0.5">
-      {blocks.map((b, i) =>
-        b.section && NAV_SECTIONS.includes(b.section as (typeof NAV_SECTIONS)[number]) ? (
-          <div key={b.section} className="mt-3 flex flex-col gap-0.5">
-            <p className="px-3 pb-1 text-[12px] font-semibold uppercase tracking-wider text-ink-3">{b.section}</p>
-            {b.items.map(link)}
-          </div>
-        ) : (
-          <div key={b.items[0]!.href} className={i > 0 ? 'mt-3 flex flex-col gap-0.5' : 'flex flex-col gap-0.5'}>
-            {b.items.map(link)}
-          </div>
-        ),
-      )}
+      {loose.map(link)}
+      {NAV_SECTIONS.map((sec) => {
+        const items = main.filter((n) => n.section === sec.key);
+        if (!items.length) return null;
+        const hasActive = items.some((n) => isActive(n.href));
+        const open = hasActive || !collapsed.has(sec.key);
+        return (
+          <details
+            key={sec.key}
+            open={open}
+            onToggle={(e) => {
+              const now = (e.currentTarget as HTMLDetailsElement).open;
+              if (now !== open) setCollapsed(sec.key, !now);
+            }}
+            className="group/sec mt-2"
+          >
+            <summary
+              className={`flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-[12px] font-semibold uppercase tracking-wider text-ink-3 hover:text-ink-2 [&::-webkit-details-marker]:hidden ${large ? 'min-h-11' : 'min-h-9'}`}
+            >
+              <span className="flex-1">{sec.label}</span>
+              <Icon name="chevronDown" className="size-4 transition-transform group-open/sec:rotate-180" />
+            </summary>
+            <div className="flex flex-col gap-0.5">{items.map(link)}</div>
+          </details>
+        );
+      })}
       <hr className="mx-1 my-2.5 border-line" />
       {account.map(link)}
     </div>
