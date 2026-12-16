@@ -13,7 +13,7 @@
 | 4 | Traitements et suivi quotidien (stock, renouvellement, effets indésirables, sommeil, nutrition, hydratation, journal) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 5 | Dossier médical et analyses (recherche, étiquettes, doublons, nouvelles catégories) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 6 | Agenda et prévention (suivis réguliers → espace Prévention, vaccinations, dépistages) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
-| 7 | Intelligence artificielle (locale d'abord ; externe seulement après décision HDS/consentement) | à faire |
+| 7 | Intelligence artificielle (locale d'abord ; externe seulement après décision HDS/consentement) | ✅ terminée, en attente de validation |
 | 8 | Rapports et intégrations (périodes, CSV, sources, synchronisations) | à faire |
 | 9 | Audit final (tests, sécurité, performance, accueil identique) | à faire |
 
@@ -144,7 +144,8 @@ Légende : ✅ existe · 🟡 partiel · ❌ manque
 ### Intelligence artificielle
 - ✅ **Locale** (aucun service externe) : OCR, reconnaissance du type de document, lecture des bilans et ordonnances,
   classement par spécialité, tout validé par l'utilisateur avant enregistrement
-- ❌ Résumés, explications de termes, préparation de consultation, croisements de données
+- ✅ (phase 7, calculs locaux) Synthèse de santé, glossaire, préparation de consultation, croisements de données
+- ❌ IA générative externe : non branchée (décision HDS / contrat / consentement requise)
 - Contrainte : **aucune donnée de santé vers une IA externe** sans décision explicite (contrat, conservation, HDS,
   consentement). Proposition : explications à partir d'un glossaire local, croisements statistiques calculés
   localement (corrélations présentées comme telles, jamais comme des causes).
@@ -263,6 +264,30 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 ---
 
 ## 9. Journal des phases
+
+### Phase 7 — Comprendre mes données (16/12/2026)
+En attente de validation.
+
+Aucune donnée n'est envoyée à un service d'IA extérieur : tout est calculé par BILANX sur le serveur, sans modèle
+de langage. Aucun diagnostic, aucune recommandation de traitement ; les seuls repères sont les valeurs de référence
+imprimées par le laboratoire.
+
+| Élément | Résultat |
+|---|---|
+| Nouvelle rubrique du menu « Comprendre mes données » | ✅ Synthèse de santé, Croisements, Glossaire |
+| Glossaire (`/glossaire`) | ✅ définitions générales des 64 analyses connues et de 19 termes (référence, temps dans la cible, IMC, corrélation, médiane…), sans seuils ni interprétation ; recherche ; lien « Mes résultats » |
+| Fiche d'une analyse | ✅ encart repliable « Qu'est-ce que c'est ? » avec lien vers le glossaire (l'accueil n'est pas touché) |
+| Croisements (`/croisements`) | ✅ 8 paires (sommeil, pas, stress × glycémie moyenne ; sommeil × énergie, fatigue, douleur ; pas × humeur, douleur) ; corrélation de Spearman ; au moins 14 jours où les deux mesures existent, sinon « pas assez de jours » ; un jour sans mesure n'est jamais compté comme zéro ; avertissement « Corrélation ne veut pas dire cause » ; périodes 30 j / 90 j / 6 mois |
+| Synthèse de santé (`/synthese`) | ✅ derniers résultats hors des références du labo, dernières mesures, traitements en cours, prochain rendez-vous, suivis/dépistages à prendre, rappels de vaccin, et « ces 30 derniers jours » ; chaque bloc respecte les droits du profil |
+| Préparer un rendez-vous | ✅ sur la fiche d'un rendez-vous à venir : nouveaux résultats, traitements commencés ou arrêtés, effets indésirables, ressenti et sommeil moyens depuis le dernier rendez-vous de la même spécialité (sinon 90 jours) |
+| Démonstration | pages vides avec explication (pas de calcul sur des données fictives) |
+
+**Migration** : aucune.
+
+**Tests** : unitaires (glossaire complet, corrélation de Spearman, seuil de jours, formulation prudente) ; nouveau
+scénario de bout en bout `comprendre` (7 étapes : menu, glossaire, encart, synthèse, croisements avec données
+insuffisantes puis lien observé, préparation de rendez-vous, téléphone 390 px sombre) ; pages ajoutées au contrôle
+d'accessibilité ; garde de l'accueil : inchangé.
 
 ### Phase 6 — Agenda et prévention (16/12/2026)
 Commit `c5ebff8`. Validée et envoyée sur `main` le 16/12/2026.

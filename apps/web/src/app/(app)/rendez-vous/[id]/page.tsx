@@ -8,6 +8,8 @@ import { appointments, carePlans, documents } from '@/lib/server/auth';
 import { labResults } from '@/lib/server/data';
 import { deleteAppointmentAction, linkAppointmentAction, unlinkAppointmentAction } from '@/lib/server/actions';
 import { Button, ButtonLink, buttonClass, Card, CardHeader, Chip, Meta, PageHeader } from '@/components/ui';
+import { ConsultationPrepCard } from '@/components/consultation-prep';
+import { consultationPrep } from '@/lib/server/summary';
 import { Icon } from '@/components/icon';
 import { ConfirmDelete } from '@/components/autres-confirmer';
 import { appointmentWhen } from '@/components/rendez-vous-when';
@@ -24,7 +26,7 @@ export default async function AppointmentPage({ params, searchParams }: { params
   const { id } = await params;
   const sp = await searchParams;
   const pid = ctx.active.access.profileId;
-  const [a, plans] = await Promise.all([appointments().get(ctx.user, pid, id), carePlans().list(ctx.user, pid)]);
+  const [a, plans, all] = await Promise.all([appointments().get(ctx.user, pid, id), carePlans().list(ctx.user, pid), appointments().list(ctx.user, pid)]);
   if (!a) notFound();
   const canWrite = moduleAllowed(ctx.active, 'appointments', 'write');
   const canDocs = moduleAllowed(ctx.active, 'documents');
@@ -37,6 +39,11 @@ export default async function AppointmentPage({ params, searchParams }: { params
   const localTime = new Intl.DateTimeFormat('fr-FR', { timeZone: DEMO_TIMEZONE, hour: '2-digit', minute: '2-digit' }).format(a.startsAt);
   const linkedDocs = new Set(a.links.map((l) => l.documentId).filter(Boolean));
   const linkedLabs = new Set(a.links.map((l) => l.labResultId).filter(Boolean));
+  // Préparation (rendez-vous à venir) : depuis le dernier rendez-vous passé de la même spécialité, sinon 3 mois.
+  const norm = (x: string | null) => (x ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  const previous = !past && a.specialty ? all.past.find((p) => p.id !== a.id && norm(p.specialty) === norm(a.specialty)) : undefined;
+  const prepSince = previous ? previous.startsAt : new Date(Date.now() - 90 * 86_400_000);
+  const prep = past ? null : await consultationPrep(ctx, prepSince);
   const labLabel = (r: (typeof labs)[number]) => `${getAnalyte(r.analyteCode)?.nameFr ?? r.analyteCode} ${formatLabResultFr(r)} · ${fmtD.format(r.sampledAt)}`;
 
   return (
@@ -107,6 +114,8 @@ export default async function AppointmentPage({ params, searchParams }: { params
               </Meta>
             )}
           </Card>
+
+          {prep && <ConsultationPrepCard prep={prep} sinceLabel={previous ? `depuis votre rendez-vous du ${fmtD.format(previous.startsAt)}` : 'ces 3 derniers mois'} />}
 
           <Card>
             <CardHeader title="Documents et résultats à apporter" />

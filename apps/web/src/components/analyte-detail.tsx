@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { formatLabResultFr, formatNumberFr, getAnalyte, hba1cPercentToMmolMol, LAB_QUALITATIVE_LABELS, latestEvolution, sortHistory, toCanonical, type Analyte } from '@bilanx/domain';
+import { ANALYTE_GLOSSARY, GLOSSARY_DISCLAIMER, formatLabResultFr, formatNumberFr, getAnalyte, hba1cPercentToMmolMol, LAB_QUALITATIVE_LABELS, latestEvolution, sortHistory, toCanonical, type Analyte } from '@bilanx/domain';
 import { DEMO_TIMEZONE } from '@/lib/demo-data';
 import { appContext, moduleAllowed } from '@/lib/server/context';
 import { isNumericLab, labResults, type LabRow, type NumericLabRow } from '@/lib/server/data';
@@ -178,6 +178,22 @@ export async function AnalyteDetail({ code, sp }: { code: string; sp: { ajout?: 
                 unit={series.unit}
               />
             </Card>
+          )}
+          {ANALYTE_GLOSSARY[analyte.code] && (
+            <details className="group rounded-[var(--radius-card,18px)] border border-line bg-surface px-4 shadow-[var(--shadow-card)]">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 font-semibold [&::-webkit-details-marker]:hidden">
+                <Icon name="sparkle" className="size-4 text-petrol" />
+                <span className="flex-1">Qu’est-ce que c’est ?</span>
+                <Icon name="chevronDown" className="size-5 text-ink-3 transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="pb-4">
+                <p>{ANALYTE_GLOSSARY[analyte.code]}</p>
+                <p className="mt-2 text-[13px] text-ink-3">{GLOSSARY_DISCLAIMER}</p>
+                <Link href={`/glossaire#analyse-${analyte.code}`} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-petrol">
+                  Tout le glossaire
+                </Link>
+              </div>
+            </details>
           )}
           <Card>
             <h2 className="mb-1 font-semibold">Historique</h2>

@@ -13,6 +13,7 @@ export const NAV_SECTIONS = [
   { key: 'quotidien', label: 'Suivi quotidien', icon: 'journal' },
   { key: 'dossier', label: 'Dossier médical', icon: 'folder' },
   { key: 'agenda', label: 'Agenda et prévention', icon: 'calendar' },
+  { key: 'comprendre', label: 'Comprendre mes données', icon: 'sparkle' },
   { key: 'rapports', label: 'Rapports', icon: 'share' },
 ] as const satisfies readonly { key: string; label: string; icon: IconName }[];
 export type NavSection = (typeof NAV_SECTIONS)[number]['key'];
@@ -55,6 +56,9 @@ export const NAV: NavItem[] = [
   { href: '/rendez-vous#mes-suivis', label: 'Suivis réguliers', short: 'Suivis', icon: 'clock', status: 'available', group: 'main', section: 'agenda' },
   { href: '/prevention', label: 'Prévention', short: 'Prévention', icon: 'shield', status: 'available', group: 'main', section: 'agenda' },
   { href: '/contacts', label: 'Contacts', short: 'Contacts', icon: 'contact', status: 'available', group: 'main', section: 'agenda' },
+  { href: '/synthese', label: 'Synthèse de santé', short: 'Synthèse', icon: 'sparkle', status: 'available', group: 'main', section: 'comprendre' },
+  { href: '/croisements', label: 'Croisements', short: 'Croisements', icon: 'chart', status: 'available', group: 'main', section: 'comprendre' },
+  { href: '/glossaire', label: 'Glossaire', short: 'Glossaire', icon: 'document', status: 'available', group: 'main', section: 'comprendre' },
   { href: '/rapports', label: 'Partager avec un soignant', short: 'Partager', icon: 'share', status: 'available', group: 'main', section: 'rapports' },
   { href: '/identifiants', label: 'Mes identifiants', short: 'Identifiants', icon: 'key', status: 'available', group: 'account' },
   { href: '/famille', label: 'Famille & profils', short: 'Famille', icon: 'family', status: 'available', group: 'account' },
