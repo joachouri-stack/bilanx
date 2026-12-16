@@ -18,6 +18,7 @@ import { glucoseDay, hasSensorSince, meterRange, sensorRange } from '@/lib/serve
 import { GlucosePeriod } from './periode';
 import { ModuleForbidden } from '@/components/module-forbidden';
 import { LibreLink } from '@/components/libre-link';
+import { LibreViewImport } from '@/components/libreview-import';
 import { libreLink } from '@/lib/server/auth';
 import { Button, Card, Chip, Meta, PageHeader, RangeBar, Segmented, buttonClass, pct } from '@/components/ui';
 import { DayNav } from '@/components/day-nav';
@@ -132,6 +133,17 @@ export default async function GlucosePage({ searchParams }: { searchParams: Prom
             }
           }
         />
+        {ctx.active.kind === 'real' && (
+          <details id="importer-libreview" className="group/lv mt-4 scroll-mt-20 border-t border-line pt-2">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-medium text-petrol [&::-webkit-details-marker]:hidden">
+              Importer un fichier LibreView
+              <Icon name="chevronDown" className="size-5 shrink-0 transition-transform group-open/lv:rotate-180" />
+            </summary>
+            <div className="pt-2">
+              <LibreViewImport unit={unit} />
+            </div>
+          </details>
+        )}
       </div>
     </Disclosure>
   );

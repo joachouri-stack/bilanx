@@ -14,7 +14,7 @@
 | 5 | Dossier médical et analyses (recherche, étiquettes, doublons, nouvelles catégories) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 6 | Agenda et prévention (suivis réguliers → espace Prévention, vaccinations, dépistages) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 7 | Intelligence artificielle (locale d'abord ; externe seulement après décision HDS/consentement) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
-| 8 | Rapports et intégrations (périodes, CSV, sources, synchronisations) | à faire |
+| 8 | Rapports et intégrations (périodes, CSV, sources, synchronisations) | ✅ terminée, en attente de validation |
 | 9 | Audit final (tests, sécurité, performance, accueil identique) | à faire |
 
 Aucune modification fonctionnelle n'a été faite pendant la phase 1. Phase 2 : validée et envoyée sur `main` le 16/12/2026 (commit `179ed7c`).
@@ -153,7 +153,7 @@ Légende : ✅ existe · 🟡 partiel · ❌ manque
 ### Rapports et bilans
 - ✅ Rapport PDF (période et rubriques au choix), partage sécurisé avec un professionnel (lien + code, durée,
   nombre d'ouvertures), export RGPD complet (ZIP, CSV par rubrique)
-- 🟡 Périodes prédéfinies à harmoniser (7/30/90 j, 6 mois, 1 an, personnalisée) ; CSV par rapport
+- ✅ (phase 8) Périodes 7/30/90 j, 6 mois, 1 an, personnalisée ; CSV (ZIP) du rapport
 
 ### Paramètres
 - ✅ Profil, famille et profils multiples, droits par module, unités (glycémie, HbA1c), MFA, clés d'accès, appareils,
@@ -165,9 +165,9 @@ Légende : ✅ existe · 🟡 partiel · ❌ manque
 | Intégration | API officielle | Situation | Proposition |
 |---|---|---|---|
 | Apple Santé / Apple Watch | HealthKit : **app iOS native uniquement**, pas d'accès depuis une PWA | ✅ pas via Raccourci (clé révocable) ; import du fichier d'export | Étendre le Raccourci (FC, sommeil, poids) ; app native = hors périmètre |
-| FreeStyle Libre | LibreView : pas d'API publique patient | ✅ LibreLinkUp (non officiel, déjà signalé à l'utilisateur) | Garder, prévoir import CSV LibreView |
+| FreeStyle Libre | LibreView : pas d'API publique patient | ✅ LibreLinkUp (non officiel, déjà signalé à l'utilisateur) ; ✅ import du fichier CSV LibreView (phase 8) | Faire vérifier l'import sur un vrai export |
 | Google Health Connect | API **Android native** uniquement | ❌ | Import de fichier ; app native hors périmètre |
-| Balances / tensiomètres | Withings : API OAuth officielle | ❌ | Étudier Withings (OAuth, données par lot) en phase 8 |
+| Balances / tensiomètres | Withings : API OAuth officielle | ❌ étudiée (phase 8), non branchée | Voir l'étude Withings (journal, phase 8) |
 | Google Agenda / Calendrier Apple | Abonnement .ics standard | 🟡 export .ics | Lien d'abonnement privé révocable (phase 6/8) |
 
 ---
@@ -264,6 +264,33 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 ---
 
 ## 9. Journal des phases
+
+### Phase 8 — Rapports et intégrations (16/12/2026)
+En attente de validation.
+
+| Élément | Résultat |
+|---|---|
+| Rapport : période « 1 an » | ✅ ajoutée au PDF, au lien pour le médecin et au CSV (7 j, 30 j, 90 j, 6 mois, 1 an, dates choisies) |
+| Rapport en CSV | ✅ « Télécharger le CSV » : ZIP d'un fichier par tableau (résumé glycémique, profil 24 h, lecteur, HbA1c, analyses avec références du labo, insuline, médicaments, pas, journal, rendez-vous) + LISEZ-MOI ; mêmes période, rubriques et droits que le PDF ; point-virgule, virgule décimale ; donnée absente = cellule vide, jamais 0 ; non conservé |
+| Import du fichier LibreView (.csv) | ✅ Glycémie › Capteur › « Importer un fichier LibreView » : **aperçu avant tout enregistrement** (appareil, période, nombre de mesures, doublons, premières valeurs), puis confirmation ; anglais ou français, mg/dL ou mmol/L, virgule ou point-virgule ; historique → capteur, bandelette → lecteur ; scans, insuline, repas ignorés ; mesure à ±5 min d'une mesure existante (LibreLinkUp, import précédent) ignorée ; dates futures écartées ; ordre jour/mois signalé quand il est ambigu ; 30 Mo maximum ; fichier non conservé |
+| Page « Sources et intégrations » (`/sources`, menu Rapports) | ✅ pour chaque source : état réel (reliée, en erreur, jamais utilisée), dernière synchronisation, dernière mesure, erreurs, lien vers son réglage (pas de doublon) ; intégrations non disponibles expliquées |
+
+**Migration** : aucune (le type de source `libreview_import` existait déjà).
+
+**Étude Withings** (non branchée) : API officielle OAuth 2.0 (poids, tension, fréquence cardiaque, sommeil). Il
+faudrait un compte développeur Withings (identifiant et secret d'application, à conserver côté serveur), une adresse
+de retour sur bilanx.fr, le stockage chiffré des jetons par profil (comme LibreLinkUp), des notifications Withings ou
+une relève périodique, et votre accord sur le transfert de données de santé entre Withings et BILANX. À décider
+par vous ; rien n'est présenté comme fonctionnel.
+
+**Tests** : unitaires (lecture LibreView anglais/français, AM/PM, mmol/L, fichier refusé ; import sur base réelle :
+aperçu sans écriture, doublons ±5 min, réimport sans effet, dates futures, droits ; CSV : échappement, cellules vides) ;
+nouveau scénario de bout en bout `sources` (8 étapes : menu, refus sans session ou d'une autre origine, fichier non
+reconnu, aperçu, import puis réimport, page Sources, rapport 1 an et ZIP CSV vérifié, téléphone 390 px sombre) ;
+page ajoutée au contrôle d'accessibilité ; garde de l'accueil : inchangé.
+
+**À savoir** : le format LibreView n'est pas documenté publiquement ; la lecture a été testée sur des fichiers construits
+d'après le format connu. Le premier import réel est à vérifier grâce à l'aperçu (dates et valeurs affichées).
 
 ### Phase 7 — Comprendre mes données (16/12/2026)
 Commit `0892657`. Validée et envoyée sur `main` le 16/12/2026.

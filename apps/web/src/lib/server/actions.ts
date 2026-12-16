@@ -792,7 +792,7 @@ export async function createShareAction(_: FormState, fd: FormData): Promise<For
   const ctx = await appContext();
   const values = { recipient: str(fd, 'recipient'), duration: str(fd, 'duration'), maxViews: str(fd, 'maxViews'), jours: str(fd, 'jours') };
   if (ctx.active.kind !== 'real') return { attempt: crypto.randomUUID(), errors: { form: 'Le profil de démonstration ne peut pas être partagé.' }, values };
-  const days = [7, 30, 90, 180].includes(Number(values.jours)) ? Number(values.jours) : 30;
+  const days = [7, 30, 90, 180, 365].includes(Number(values.jours)) ? Number(values.jours) : 30;
   const sections = fd.getAll('s').map(String).filter((x): x is SectionKey => (SECTION_KEYS as readonly string[]).includes(x));
   if (!sections.length) return { attempt: crypto.randomUUID(), errors: { form: 'Choisissez au moins une rubrique.' }, values };
   const to = demoToday();

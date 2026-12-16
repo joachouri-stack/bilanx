@@ -27,3 +27,4 @@ export * from './medication-stock';
 export * from './vaccination';
 export * from './glossary';
 export * from './correlation';
+export * from './libreview';

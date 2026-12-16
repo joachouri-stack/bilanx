@@ -1,5 +1,6 @@
 import { addDays, compareLocalDates, formatLocalDate, parseLocalDate } from '@bilanx/domain';
-import { buildReportPdf, SECTION_KEYS, type SectionKey } from '@bilanx/reports';
+import { zipSync, strToU8 } from 'fflate';
+import { buildReportCsv, buildReportPdf, SECTION_KEYS, type SectionKey } from '@bilanx/reports';
 import { ForbiddenError } from '@bilanx/profiles';
 import { currentSession } from '@/lib/server/auth';
 import { appContext, moduleAllowed } from '@/lib/server/context';
@@ -17,7 +18,7 @@ const slug = (s: string) =>
     .toLowerCase()
     .slice(0, 40) || 'profil';
 
-/** Rapport PDF du profil affiché : ?jours=30 ou ?du=AAAA-MM-JJ&au=AAAA-MM-JJ, &s=glucose,hba1c,… */
+/** Rapport PDF (ou ZIP de CSV avec &format=csv) du profil affiché : ?jours=30 ou ?du=AAAA-MM-JJ&au=AAAA-MM-JJ, &s=glucose,hba1c,… */
 export async function GET(request: Request) {
   const s = await currentSession();
   if (!s?.mfaPassed) return new Response('Non connecté.', { status: 401 });
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
   let to = parseLocalDate(q.get('au') ?? '');
   const jours = Number(q.get('jours'));
   if (!from || !to) {
-    const n = [7, 30, 90, 180].includes(jours) ? jours : 30;
+    const n = [7, 30, 90, 180, 365].includes(jours) ? jours : 30;
     to = today;
     from = addDays(today, -(n - 1));
   }
@@ -40,8 +41,20 @@ export async function GET(request: Request) {
   if (!sections.length) return new Response('Choisissez au moins une rubrique.', { status: 400 });
   try {
     const data = await collectReport(ctx, from, to, sections);
+    const base = `bilanx-rapport-${slug(data.profile.name)}-${formatLocalDate(from)}-au-${formatLocalDate(to)}`;
+    if (q.get('format') === 'csv') {
+      const files = Object.fromEntries(Object.entries(buildReportCsv(data)).map(([n, t]) => [`${base}/${n}`, strToU8(t)]));
+      return new Response(new Uint8Array(zipSync(files, { level: 6 })), {
+        headers: {
+          'Content-Type': 'application/zip',
+          'Content-Disposition': `attachment; filename="${base}-csv.zip"`,
+          'Cache-Control': 'private, no-store',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    }
     const pdf = await buildReportPdf(data);
-    const name = `bilanx-rapport-${slug(data.profile.name)}-${formatLocalDate(from)}-au-${formatLocalDate(to)}.pdf`;
+    const name = `${base}.pdf`;
     return new Response(new Uint8Array(pdf), {
       headers: {
         'Content-Type': 'application/pdf',

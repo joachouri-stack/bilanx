@@ -221,7 +221,7 @@ export default async function SettingsPage({
           <Meta className="mt-2">Une connexion que vous ne reconnaissez pas ? Changez votre mot de passe et déconnectez les autres appareils.</Meta>
         </Card>
 
-        <Card>
+        <Card id="mes-donnees" className="scroll-mt-20">
           <CardHeader title="Mes données" />
           <p className="text-sm text-ink-2">
             Une archive de toutes vos données et de celles des profils que vous gérez : résultats, glycémie, insuline, journal, rendez-vous, documents,

@@ -10,6 +10,7 @@ const PRESETS = [
   ['30', '30 jours'],
   ['90', '90 jours'],
   ['180', '6 mois'],
+  ['365', '1 an'],
 ] as const;
 
 export interface ShareOptions {
@@ -41,8 +42,9 @@ export function ReportForm({
   const [checked, setChecked] = useState<Record<string, boolean>>(() => Object.fromEntries(sections.map((s) => [s.key, true])));
   const chosen = sections.filter((s) => checked[s.key]).map((s) => s.key);
   const invalid = !chosen.length || (custom && (!du || !au || du > au));
-  const url = (download: boolean) => {
+  const url = (download: boolean, format?: 'csv') => {
     const q = new URLSearchParams({ s: chosen.join(',') });
+    if (format) q.set('format', format);
     if (custom) {
       q.set('du', du);
       q.set('au', au);
@@ -57,7 +59,7 @@ export function ReportForm({
     <div className="flex min-w-0 flex-col gap-5">
       <fieldset className="min-w-0">
         <legend className="mb-2 text-sm font-medium">Période</legend>
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1 sm:inline-grid sm:grid-cols-5">
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1 sm:inline-grid sm:grid-cols-6">
           {PRESETS.map(([v, l]) => (
             <button
               key={v}
@@ -72,7 +74,7 @@ export function ReportForm({
               {l}
             </button>
           ))}
-          <button type="button" aria-pressed={custom} onClick={() => setCustom(true)} className={`${seg(custom)} col-span-2 sm:col-span-1`}>
+          <button type="button" aria-pressed={custom} onClick={() => setCustom(true)} className={seg(custom)}>
             Autres dates
           </button>
         </div>
@@ -119,6 +121,11 @@ export function ReportForm({
             Voir le PDF
           </a>
         </div>
+        <h3 className="mt-5 font-semibold">Télécharger les données (CSV)</h3>
+        <p className="mt-1 text-sm text-ink-2">Les mêmes données en tableaux, pour un tableur (un fichier par rubrique, réunis dans un ZIP). Non conservé par BILANX.</p>
+        <a href={invalid ? undefined : url(true, 'csv')} aria-disabled={invalid} className={`${buttonClass({ variant: 'secondary' })} mt-3 w-full sm:w-auto`}>
+          <Icon name="document" className="size-5" /> Télécharger le CSV
+        </a>
       </section>
 
       <section aria-labelledby="rapport-lien" id="lien-medecin" className="min-w-0 scroll-mt-20 border-t border-line pt-5">
@@ -135,7 +142,7 @@ export function ReportForm({
             sections={chosen}
             durations={share.durations}
             maxViews={share.maxViews}
-            disabledReason={custom ? 'Pour un lien, choisissez 7 jours, 30 jours, 90 jours ou 6 mois.' : !chosen.length ? 'Choisissez au moins une rubrique.' : undefined}
+            disabledReason={custom ? 'Pour un lien, choisissez 7 jours, 30 jours, 90 jours, 6 mois ou 1 an.' : !chosen.length ? 'Choisissez au moins une rubrique.' : undefined}
           />
         ) : (
           <p className="text-sm text-ink-2">{shareUnavailable}</p>

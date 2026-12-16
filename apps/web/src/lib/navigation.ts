@@ -60,6 +60,7 @@ export const NAV: NavItem[] = [
   { href: '/croisements', label: 'Croisements', short: 'Croisements', icon: 'chart', status: 'available', group: 'main', section: 'comprendre' },
   { href: '/glossaire', label: 'Glossaire', short: 'Glossaire', icon: 'document', status: 'available', group: 'main', section: 'comprendre' },
   { href: '/rapports', label: 'Partager avec un soignant', short: 'Partager', icon: 'share', status: 'available', group: 'main', section: 'rapports' },
+  { href: '/sources', label: 'Sources et intégrations', short: 'Sources', icon: 'globe', status: 'available', group: 'main', section: 'rapports' },
   { href: '/identifiants', label: 'Mes identifiants', short: 'Identifiants', icon: 'key', status: 'available', group: 'account' },
   { href: '/famille', label: 'Famille & profils', short: 'Famille', icon: 'family', status: 'available', group: 'account' },
   { href: '/parametres', label: 'Paramètres', short: 'Paramètres', icon: 'settings', status: 'available', group: 'account' },

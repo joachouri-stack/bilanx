@@ -68,4 +68,27 @@ describe.skipIf(!TEST_DB)('glycémie capillaire saisie à la main (PostgreSQL r�
     expect(await glu.recentCapillary(marc, pid)).toHaveLength(3);
     await expect(glu.addCapillary(marc, pid, { value: '100', unit: 'mg/dL', date: '2026-11-04', time: '09:00' })).rejects.toBeInstanceOf(ForbiddenError);
   });
+  it('import LibreView : aperçu sans écriture, doublons à ±5 min ignorés, réimport sans effet, futur écarté', async () => {
+    // Mesure déjà présente (comme une synchronisation LibreLinkUp), 2 min après celle du fichier.
+    await glu.importLibreView(jo, pid, [{ at: new Date('2026-11-02T08:02:00Z'), mgdl: 120, kind: 'sensor' }]);
+    const R = [
+      { at: new Date('2026-11-02T08:00:00Z'), mgdl: 118, kind: 'sensor' as const }, // déjà là (LibreLinkUp, 2 min d'écart)
+      { at: new Date('2026-11-02T08:15:00Z'), mgdl: 125, kind: 'sensor' as const },
+      { at: new Date('2026-11-02T08:15:00Z'), mgdl: 125, kind: 'sensor' as const }, // en double dans le fichier
+      { at: new Date('2026-11-02T08:30:00Z'), mgdl: 131, kind: 'sensor' as const },
+      { at: new Date('2026-11-02T07:00:00Z'), mgdl: 98, kind: 'capillary' as const },
+      { at: new Date('2026-11-05T08:00:00Z'), mgdl: 140, kind: 'sensor' as const }, // futur
+    ];
+    const count = async () => (await sensorCount()) + (await glu.listCapillaryRange(jo, pid, new Date('2026-11-02T06:59:00Z'), new Date('2026-11-02T07:01:00Z'))).length;
+    const sensorCount = async () => Number((await profiles.withProfileData(jo, pid, 'glucose', 'read', (tx) => tx<{ n: string }[]>`SELECT count(*) AS n FROM glucose_reading WHERE profile_id = ${pid} AND kind = 'sensor' AND measured_at::date = '2026-11-02'`))[0]!.n);
+    expect(await glu.importLibreView(jo, pid, R, { dryRun: true })).toEqual({ sensorNew: 2, capillaryNew: 1, duplicates: 2, future: 1 });
+    expect(await count()).toBe(1);
+    expect(await glu.importLibreView(jo, pid, R, { device: 'FreeStyle Libre 2' })).toEqual({ sensorNew: 2, capillaryNew: 1, duplicates: 2, future: 1 });
+    expect(await count()).toBe(4);
+    expect(await glu.importLibreView(jo, pid, R)).toMatchObject({ sensorNew: 0, capillaryNew: 0 });
+    expect(await count()).toBe(4);
+    const [src] = await profiles.withProfileData(jo, pid, 'glucose', 'read', (tx) => tx<{ device_label: string }[]>`SELECT device_label FROM glucose_source WHERE profile_id = ${pid} AND source_type = 'libreview_import'`);
+    expect(src?.device_label).toBe('Fichier LibreView'); // source créée au premier import (sans appareil)
+    await expect(glu.importLibreView(marc, pid, R)).rejects.toBeInstanceOf(ForbiddenError);
+  });
 });
