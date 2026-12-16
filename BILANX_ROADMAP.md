@@ -1,0 +1,269 @@
+# BILANX — Feuille de route de l'évolution
+
+> Document de suivi de la mission « Évolution complète de BILANX ». Mis à jour à la fin de chaque phase.
+> Dernière mise à jour : 16 décembre 2026 — **Phase 1 (audit) terminée, en attente de validation.**
+
+## 0. État d'avancement
+
+| Phase | Contenu | État |
+|---|---|---|
+| 1 | Audit, inventaire, sauvegarde, protection de l'accueil, plan | ✅ terminée — **en attente de validation** |
+| 2 | Architecture et navigation (menu par catégories, garde de l'accueil, modèle « mesures ») | ⏳ à valider |
+| 3 | Indicateurs de santé (tension, fréquence cardiaque, IMC, tour de taille, SpO2, température…) | à faire |
+| 4 | Traitements et suivi quotidien (stock, renouvellement, effets indésirables, sommeil, nutrition, hydratation, journal) | à faire |
+| 5 | Dossier médical et analyses (recherche, étiquettes, doublons, nouvelles catégories) | à faire |
+| 6 | Agenda et prévention (suivis réguliers → espace Prévention, vaccinations, dépistages) | à faire |
+| 7 | Intelligence artificielle (locale d'abord ; externe seulement après décision HDS/consentement) | à faire |
+| 8 | Rapports et intégrations (périodes, CSV, sources, synchronisations) | à faire |
+| 9 | Audit final (tests, sécurité, performance, accueil identique) | à faire |
+
+Aucune modification fonctionnelle n'a été faite pendant la phase 1.
+
+---
+
+## 1. Sauvegarde
+
+| Élément | Action | État |
+|---|---|---|
+| Code | Étiquette Git `sauvegarde-avant-evolution-2026-12-16` sur le commit `04bb849` (= `main` en production) | ✅ |
+| Base de production (Coolify) | **À faire par vous** : Coolify → base PostgreSQL → *Backups* → *Backup now* (procédure : `docs/deploiement-coolify.md` § Sauvegardes). Je n'ai pas accès au serveur. | ⏳ |
+| Clé `BILANX_SECRET_KEY` | Doit être conservée à part (gestionnaire de mots de passe) : sans elle, la sauvegarde est inutilisable. | à vérifier par vous |
+| Contrôle de restauration | Outil existant : `npm run sauvegarde:verifier` (déchiffre chaque document et chaque secret, vérifie le journal d'audit). | existant |
+
+---
+
+## 2. Architecture actuelle (audit)
+
+**Pile** : Next.js 16.4 (App Router, React 19.3, composants serveur + actions serveur), Tailwind 4, TypeScript strict,
+PostgreSQL 16, monorepo npm. Image Docker autonome déployée par Coolify (VPS Hostinger), migrations appliquées au démarrage.
+
+**Modules (packages/)** — logique métier séparée de l'interface, chacun testé :
+
+| Paquet | Rôle |
+|---|---|
+| `domain` | Règles pures : unités, glycémie (TIR/TAR/TBR, GMI, AGP), catalogue de 58 analyses, lecteur de bilans et d'ordonnances, rendez-vous, suivis réguliers, contacts… |
+| `db` | Connexion, rôle applicatif `bilanx_app`, migrations (40, toutes additives) |
+| `auth` | Comptes, mots de passe (argon2), double authentification (TOTP, clés d'accès WebAuthn), sessions, limitation des tentatives, coffre d'identifiants chiffré, jetons d'API |
+| `profiles` | Profils, famille, droits par module, transaction « au nom du compte » (RLS) et journal d'accès |
+| `records` | Glycémie, LibreLinkUp, HbA1c/analyses, insuline, journal, activité/pas, salle de sport, poids, médicaments, rappels push, rendez-vous, contacts, suivis réguliers, partage |
+| `documents` | Dépôt chiffré, OCR local (Tesseract), lecture de bilans/ordonnances, brouillons à valider |
+| `reports` | Rapport PDF pour le médecin |
+| `privacy` | Export RGPD (ZIP), suppression de compte différée, vérification de sauvegarde |
+
+**Interface (apps/web)** : 26 pages, 12 routes d'API, environ 29 000 lignes de TypeScript.
+
+**Tests** : 45 fichiers de tests unitaires et d'intégration (environ 360 tests, base PostgreSQL réelle) et 24 scénarios de bout en bout
+(Chromium, téléphone/ordinateur, clair/sombre, audit d'accessibilité axe WCAG 2.2 AA). Tous verts au dernier passage.
+
+**Dépendances** : peu nombreuses (13 en production pour l'interface) ; `npm audit` en production : **0 vulnérabilité**.
+
+---
+
+## 3. Base de données (audit)
+
+51 tables. Les données de santé sont dans des tables à **Row-Level Security forcée** (filtrage par profil ET par module,
+vérifié par PostgreSQL) : `glucose_*`, `lab_result`, `weight_entry`, `activity_*`, `gym_visit`, `insulin_*`, `journal_entry`,
+`medication*`, `document*`, `extract*`, `appointment*`, `health_contact`, `care_plan`, `report`, `share_*`, `profile_module`…
+
+Tables sans RLS (vérifiées, justifiées ou à revoir) :
+
+| Table | Pourquoi | Avis |
+|---|---|---|
+| `account`, `session`, `mfa_*`, `auth_*`, `login_event`, `webauthn_challenge` | Authentification, lue avant toute identité | normal |
+| `profile`, `profile_access`, `access_invitation` | Contrôlées par le service `profiles` (droits vérifiés côté serveur) | normal, à documenter |
+| `vault_entry` | Coffre par compte, chiffré AES-256-GCM | ⚠️ ajouter une RLS par compte (défense en profondeur) |
+| `libre_link` | Identifiants LibreLinkUp chiffrés, lus par la tâche de fond | ⚠️ idem |
+| `push_subscription`, `reminder_*`, `care_plan_notified` | Tâches de fond | normal |
+| `audit_log` | Journal chaîné (empreintes) | normal |
+
+**Chiffrement** : documents et rapports chiffrés en base (clé par document, enveloppée par la clé maîtresse) ; secrets
+MFA, coffre, LibreLinkUp chiffrés. Les mesures (glycémie, poids…) sont en clair dans la base (protégées par RLS) :
+acceptable pour un hébergement maîtrisé, **à réexaminer pour l'HDS**.
+
+---
+
+## 4. Inventaire fonctionnel et écarts avec la cible
+
+Légende : ✅ existe · 🟡 partiel · ❌ manque
+
+### Activité physique
+- ✅ Pas du jour, historique, objectif, synchronisation iPhone (Raccourci + clé), import Apple Santé (fichier)
+- ✅ Séances de salle de sport (objectif hebdomadaire, calendrier)
+- ❌ Distance, calories estimées, temps d'activité, types de séance (musculation, marche…), records personnels
+- Fusion prévue : **page Activité + Salle de sport** dans une même catégorie, sans changer leurs données.
+
+### Indicateurs de santé
+- ✅ Glycémie (capteur LibreLinkUp, lecteur, saisie ; vues jour/période, TIR/TAR/TBR, GMI, AGP, couverture, unités)
+- ✅ HbA1c (rubrique dédiée) — ✅ Poids (page, évolution, historique)
+- ❌ IMC (manque la taille), tour de taille, tension artérielle, fréquence cardiaque (repos), SpO2, température,
+  fréquence respiratoire, composition corporelle
+- Décision proposée : une **table unique de mesures** (`vital_measure` : type, valeur(s), unité normalisée, date-heure,
+  fuseau, source, profil) pour tous les nouveaux indicateurs ; glycémie, poids et analyses **restent dans leurs tables**
+  (aucune copie) et sont seulement regroupées dans le menu.
+
+### Sommeil et récupération
+- 🟡 « Sommeil » existe comme type d'événement du journal (sans durée structurée)
+- ❌ Durée, coucher/réveil, phases, qualité, réveils, régularité, tendances
+
+### Nutrition et hydratation
+- 🟡 Journal des repas (petit-déjeuner, déjeuner, dîner, collation ; glucides indiqués ; photo possible) ; repas
+  repérés sur la courbe de glycémie et dans les moments clés
+- ❌ Calories/protéines/lipides/fibres, eau, objectifs, comparaison repas ↔ glycémie dédiée
+
+### Traitements et médicaments
+- ✅ Liste, dosage, posologie, horaires, suivi des prises, historique des changements, ordonnances liées (lecture
+  automatique validée par l'utilisateur), rappels push, insuline (produits, doses), export agenda
+- ❌ Stock et rappel de renouvellement, effets indésirables déclarés
+
+### Analyses médicales
+- ✅ 58 analyses au catalogue (HbA1c, glycémie à jeun, cholestérol, HDL, LDL, triglycérides, créatinine, DFG,
+  vitamines D/B12, fer, ferritine, magnésium, NFS, plaquettes, bilan hépatique, TSH, sérologies…), références du
+  laboratoire, évolution, graphique, document source, lecture automatique des bilans avec validation
+- 🟡 Albuminurie (rapport albumine/créatinine urinaire) et T4 libre à vérifier/ajouter au catalogue
+- Architecture déjà évolutive : ajouter une analyse = une ligne de catalogue + une migration additive.
+
+### Dossier médical (documents)
+- ✅ Import PDF/images, photo (bouton ＋), dossiers par type et par spécialité, sous-dossiers, prévisualisation,
+  partage (feuille de partage du téléphone), lecture automatique, association aux rendez-vous et aux analyses
+- 🟡 Catégories : manquent analyses urinaires, hospitalisations, certificats, vaccinations (à ajouter comme types)
+- ❌ Recherche plein texte, filtres combinés, étiquettes personnalisées, détection des doublons (l'empreinte SHA-256
+  est déjà enregistrée : détection simple à ajouter), export groupé
+
+### Agenda médical
+- ✅ Rendez-vous passés/à venir, motif, à préparer, notes après consultation, documents et résultats associés,
+  rappels, fichier agenda (.ics), carnet de contacts (appel, e-mail, itinéraire)
+- 🟡 Synchronisation agenda : export .ics par rendez-vous ; abonnement agenda (lien .ics privé) à étudier
+
+### Prévention médicale
+- ✅ « Suivis réguliers » (dernière date, prochaine échéance, rappel push, fréquence configurable, mois fixe)
+- Fusion prévue : devient l'**espace Prévention** (bilans, yeux, dents, pieds, vaccinations, dépistages).
+
+### Journal de santé
+- ✅ Événements (repas, activité, stress, sommeil, maladie, symptôme, médicament, autre) avec intensité 1–5, commentaire, photo
+- ❌ Douleur (localisation, 0–10), fatigue, humeur, énergie en échelles dédiées
+
+### Intelligence artificielle
+- ✅ **Locale** (aucun service externe) : OCR, reconnaissance du type de document, lecture des bilans et ordonnances,
+  classement par spécialité, tout validé par l'utilisateur avant enregistrement
+- ❌ Résumés, explications de termes, préparation de consultation, croisements de données
+- Contrainte : **aucune donnée de santé vers une IA externe** sans décision explicite (contrat, conservation, HDS,
+  consentement). Proposition : explications à partir d'un glossaire local, croisements statistiques calculés
+  localement (corrélations présentées comme telles, jamais comme des causes).
+
+### Rapports et bilans
+- ✅ Rapport PDF (période et rubriques au choix), partage sécurisé avec un professionnel (lien + code, durée,
+  nombre d'ouvertures), export RGPD complet (ZIP, CSV par rubrique)
+- 🟡 Périodes prédéfinies à harmoniser (7/30/90 j, 6 mois, 1 an, personnalisée) ; CSV par rapport
+
+### Paramètres
+- ✅ Profil, famille et profils multiples, droits par module, unités (glycémie, HbA1c), MFA, clés d'accès, appareils,
+  notifications, export, suppression différée, identifiants (coffre), favoris du menu
+- 🟡 Activation/désactivation des modules par l'utilisateur, objectifs regroupés, page « Sources et intégrations »
+
+### Intégrations
+
+| Intégration | API officielle | Situation | Proposition |
+|---|---|---|---|
+| Apple Santé / Apple Watch | HealthKit : **app iOS native uniquement**, pas d'accès depuis une PWA | ✅ pas via Raccourci (clé révocable) ; import du fichier d'export | Étendre le Raccourci (FC, sommeil, poids) ; app native = hors périmètre |
+| FreeStyle Libre | LibreView : pas d'API publique patient | ✅ LibreLinkUp (non officiel, déjà signalé à l'utilisateur) | Garder, prévoir import CSV LibreView |
+| Google Health Connect | API **Android native** uniquement | ❌ | Import de fichier ; app native hors périmètre |
+| Balances / tensiomètres | Withings : API OAuth officielle | ❌ | Étudier Withings (OAuth, données par lot) en phase 8 |
+| Google Agenda / Calendrier Apple | Abonnement .ics standard | 🟡 export .ics | Lien d'abonnement privé révocable (phase 6/8) |
+
+---
+
+## 5. Protection de la page d'accueil
+
+**Fichiers propres à l'accueil — gelés** (aucune modification) :
+- `apps/web/src/app/(app)/tableau-de-bord/page.tsx`
+- `apps/web/src/components/dashboard-cards.tsx`, `key-moments-weeks.tsx`, `weight-card.tsx`, `dashboard-sparkline.tsx`
+- `apps/web/src/lib/server/dashboard-data.ts`
+
+**Éléments partagés qui peuvent modifier l'accueil indirectement — à toucher seulement en ajoutant, jamais en changeant
+l'existant** : `components/ui.tsx` (Card, Chip…), `components/icon.tsx`, `components/documents-icons.tsx`,
+`components/progress-ring.tsx`, `components/gym-shared.ts`, `app/globals.css` (couleurs), `lib/navigation.ts`
+(`QUICK_ADD`), `lib/document-categories.ts` (`DOC_SHORTCUTS`), `lib/server/data.ts`, et les services qui alimentent
+`dashboard-data.ts`.
+
+**Garde automatique proposée (phase 2, tâche 1)** : un test qui fige l'accueil — structure HTML (balises, classes,
+textes fixes) et capture d'écran du profil de démonstration à date fixe, sur téléphone et ordinateur, clair et sombre —
+et échoue au moindre écart. Lancé à chaque phase.
+
+Remarque : le menu (barre latérale, feuille « Menu ») et la barre du bas sont dans la **coque de l'application**,
+pas dans la page d'accueil ; les réorganiser ne change pas l'accueil. La barre du bas (Accueil · Glycémie · ＋ ·
+Documents · Menu) restera identique.
+
+---
+
+## 6. Sécurité (audit)
+
+Points solides : mots de passe argon2, MFA obligatoire, clés d'accès, sessions serveur, limitation des tentatives,
+RLS forcée sur les données de santé, contrôle des droits côté serveur, requêtes paramétrées (pas d'injection SQL),
+actions serveur protégées contre le CSRF par Next.js, documents chiffrés, journal d'audit chaîné, en-têtes HSTS,
+nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentements enregistrés.
+
+À améliorer (proposé en phase 2 ou 9) :
+1. **Content-Security-Policy** absente → l'ajouter (protection XSS supplémentaire).
+2. RLS par compte sur `vault_entry` et `libre_link` (défense en profondeur).
+3. Sauvegardes : vérifier qu'elles existent, sont **hors du VPS** et ont été restaurées au moins une fois.
+4. HDS : l'hébergement actuel (VPS) n'est **pas certifié HDS** — acceptable pour un usage personnel/familial,
+   obligatoire avant tout usage par des tiers ou des professionnels (déjà indiqué dans l'appli).
+5. Mesures de santé en clair dans la base : envisager un chiffrement au repos du disque/volume (Coolify/Hostinger).
+
+---
+
+## 7. Risques identifiés
+
+| Risque | Parade |
+|---|---|
+| Modifier l'accueil indirectement (composant partagé) | Garde automatique de l'accueil ; ajouts plutôt que modifications |
+| Doublons de données (ex. poids dans deux tables) | Une seule table par donnée ; les catégories du menu ne font que regrouper |
+| Migrations | Uniquement additives, testées sur une copie, retour arrière documenté pour chacune |
+| Menu trop chargé sur téléphone | Catégories repliables, favoris en haut, recherche dans le menu |
+| Intégrations non officielles (LibreLinkUp) | Déjà signalées ; alternative par import ; ne rien présenter comme fiable sans test réel |
+| IA externe | Interdite sans votre décision écrite (HDS, contrat, consentement) |
+| Volume de travail | Une phase à la fois, validation à chaque étape |
+
+---
+
+## 8. Plan d'action proposé
+
+### Phase 2 — Architecture et navigation (prochaine étape, à valider)
+1. **Garde de l'accueil** : test qui fige l'accueil (structure + captures), vert avant/après chaque phase.
+2. **Menu par catégories repliables** (barre latérale et feuille « Menu »), favoris conservés en haut :
+   - Accueil
+   - **Indicateurs de santé** : Glycémie · HbA1c · Poids · (Tension, Fréquence cardiaque… en phase 3)
+   - **Activité physique** : Pas et activité · Salle de sport
+   - **Traitements** : Médicaments · Insuline
+   - **Suivi quotidien** : Journal (repas, symptômes…) · (Sommeil, Hydratation en phase 4)
+   - **Dossier médical** : Documents · Ordonnances · Analyses
+   - **Agenda et prévention** : Rendez-vous · Suivis réguliers · Contacts
+   - **Rapports** : Partager avec un soignant · Rapports
+   - **Compte** : Famille & profils · Mes identifiants · Paramètres
+3. Pages de catégorie légères (vue d'ensemble de la catégorie) — seulement si utile ; sinon le menu suffit.
+4. Modèle de données `vital_measure` (migration additive) préparé et testé, sans interface encore.
+5. Vérification des routes et permissions (chaque nouvelle page derrière le bon module).
+6. Content-Security-Policy et RLS `vault_entry`/`libre_link`.
+7. Tests, commit dédié, compte rendu, mise à jour de ce fichier, **attente de validation**.
+
+### Phases suivantes (rappel)
+3. Indicateurs (tension, FC, FC repos, SpO2, température, FR, IMC avec taille du profil, tour de taille, composition) +
+   graphiques harmonisés (jour → historique, moyenne/min/max/médiane, comparaison).
+4. Stock et renouvellement des médicaments, effets indésirables ; sommeil ; nutrition (macros **estimées**,
+   identifiées comme telles) et eau ; échelles douleur/fatigue/humeur/énergie dans le journal.
+5. Documents : nouvelles catégories, recherche, étiquettes, doublons (SHA-256), export ; albuminurie/T4 libre.
+6. Prévention (fusion des suivis réguliers), vaccinations, dépistages ; abonnement agenda .ics.
+7. IA locale : glossaire, résumés structurés, préparation de consultation, croisements (corrélations, jamais causes).
+8. Rapports multi-périodes, CSV, page « Sources » (dernière synchro, erreurs), étude Withings.
+9. Audit final complet.
+
+---
+
+## 9. Journal des phases
+
+### Phase 1 — Audit (16/12/2026)
+- Fichiers modifiés : `BILANX_ROADMAP.md` (création). Aucun code applicatif modifié.
+- Migrations : aucune.
+- Tests : unitaires et bout en bout verts au dernier passage (`poids`, `glycemie`, `accessibilite`, `rendez-vous`…).
+- Sauvegarde : étiquette Git créée ; sauvegarde de la base de production à faire par vous dans Coolify.
+- Problèmes rencontrés : aucun.
