@@ -1,7 +1,7 @@
 # BILANX — Feuille de route de l'évolution
 
 > Document de suivi de la mission « Évolution complète de BILANX ». Mis à jour à la fin de chaque phase.
-> Dernière mise à jour : 16 décembre 2026 — **Phase 3 validée et envoyée sur `main` ; prochaine étape : phase 4 (après votre feu vert).**
+> Dernière mise à jour : 16 décembre 2026 — **Phase 4 (traitements et suivi quotidien) terminée, en attente de validation.**
 
 ## 0. État d'avancement
 
@@ -10,7 +10,7 @@
 | 1 | Audit, inventaire, sauvegarde, protection de l'accueil, plan | ✅ terminée, validée |
 | 2 | Architecture et navigation (menu par catégories, garde de l'accueil, modèle « mesures ») | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 3 | Indicateurs de santé (tension, fréquence cardiaque, IMC, tour de taille, SpO2, température…) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
-| 4 | Traitements et suivi quotidien (stock, renouvellement, effets indésirables, sommeil, nutrition, hydratation, journal) | à faire |
+| 4 | Traitements et suivi quotidien (stock, renouvellement, effets indésirables, sommeil, nutrition, hydratation, journal) | ✅ terminée — **en attente de validation** (branche de travail, non déployée) |
 | 5 | Dossier médical et analyses (recherche, étiquettes, doublons, nouvelles catégories) | à faire |
 | 6 | Agenda et prévention (suivis réguliers → espace Prévention, vaccinations, dépistages) | à faire |
 | 7 | Intelligence artificielle (locale d'abord ; externe seulement après décision HDS/consentement) | à faire |
@@ -264,6 +264,34 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 ---
 
 ## 9. Journal des phases
+
+### Phase 4 — Traitements et suivi quotidien (16/12/2026)
+Commits sur la branche de travail : `c027276` (journal de santé), `fbb7e19` (sommeil, nutrition et eau),
+`a397ffa` (médicaments). Pas encore sur `main`.
+
+| Élément | Résultat |
+|---|---|
+| Journal de santé | ✅ douleur (localisation, 0–10, obligatoire), humeur, énergie, fatigue, stress et symptômes sur 0–10 ; eau bue ; repas avec calories/protéines/lipides/fibres **indiquées** (jamais calculées) ; anciennes entrées inchangées (intensité 1–5 conservée) |
+| Sommeil (`/sommeil`) | ✅ lu dans le journal (coucher/réveil existants) : dernière nuit, durée moyenne + comparaison, coucher et réveil moyens (calcul autour de minuit), régularité, qualité, réveils, courbe, liste des nuits ; phases : quand une montre les fournira |
+| Nutrition et eau (`/nutrition`) | ✅ eau du jour (boutons rapides, objectif, barre), totaux des repas, moyennes 7 jours (absence ≠ zéro), repas ↔ glycémie avant / 2 h après (rapprochement, pas une cause), objectifs facultatifs, navigation par jour |
+| Médicaments | ✅ stock estimé (unités, jours, date de fin ; « inconnu » si quantité non numérique), stock conservé au changement de prescription, notification de renouvellement (stock bas ou fin de traitement proche ; nom masqué sauf choix contraire), effets indésirables déclarés (0–10), badge « à renouveler » |
+| Insuline, rappels de prise | inchangés (déjà complets) |
+| Menu | ✅ Suivi quotidien : Journal de santé · Sommeil · Nutrition et eau |
+
+**Migrations** (additives, retour arrière dans chaque fichier) : `0043_journal_sante.sql` (5 types d'événements +
+colonnes facultatives du journal), `0044_nutrition_goal.sql` (objectifs), `0045_medication_stock_effects.sql`
+(stock, effets indésirables, anti-doublon des notifications).
+
+**Tests** : unitaires tous verts (≈ 380, dont stock, sommeil, journal, objectifs, notification de renouvellement sur
+base réelle) ; bout en bout **27 scénarios / 302+ étapes**, dont le nouveau `suivi-quotidien`, l'accessibilité des
+nouvelles pages et la garde de l'accueil (inchangé).
+
+**Décisions** : le journal existant est étendu (pas de nouvelles tables pour sommeil, eau, douleur) ; le stock est
+une **estimation** à partir d'un comptage ; aucune valeur nutritionnelle n'est calculée par BILANX (pas de base
+d'aliments : rien d'inventé) ; le stress et les symptômes passent à l'échelle 0–10 demandée.
+
+**Problèmes rencontrés** : deux tests de bout en bout pouvaient quitter la page avant la fin d'un enregistrement
+(message de succès précédent encore affiché) — fiabilisés en attendant la réponse du serveur.
 
 ### Phase 3 — Indicateurs de santé (16/12/2026)
 Commit `d775268`, validé et envoyé sur `main` le 16/12/2026.
