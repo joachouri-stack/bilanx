@@ -46,6 +46,14 @@ const SPINE = 'M9 3.5h6l-.5 3.5h-5zM8.5 10.25h7v3.5h-7zM9.5 17h5l.5 3.5H9zM12 7v
 const SPEECH = 'M2.5 12c1.5-2 3.2-2.8 4.3-2.8.7 0 1.1.4 1.7.4s1-.4 1.7-.4c1.1 0 2.8.8 4.3 2.8-1.5 2-3.4 2.8-6 2.8s-4.5-.8-6-2.8zM2.5 12h12M17.5 9.5c.7.7 1 1.6 1 2.5s-.3 1.8-1 2.5M20 7.5c1.2 1.2 1.8 2.8 1.8 4.5s-.6 3.3-1.8 4.5';
 /** Pied (podologie, soins du pied). */
 const FOOT = 'M9 21c-3 0-4-2.5-4-5 0-3 2-4.5 2-8 0-2.5 1.5-4.5 4-4.5s3.5 2 3.5 4.5c0 3-2 4.5-2 7.5 0 2 1.5 2.5 1.5 3.5S12.5 21 9 21zM16 6.5h.01M18.5 8.5h.01M19.5 11.5h.01';
+/** Pouls (fréquence cardiaque). */
+const PULSE = 'M3 12h4l2-5 4 10 2-5h6';
+/** Thermomètre (température). */
+const THERMO = 'M10 4.5a2 2 0 0 1 4 0v9.3a4 4 0 1 1-4 0zM12 9v6.5';
+/** Mètre ruban (tour de taille, taille). */
+const RULER = 'M3 16.5L16.5 3l4.5 4.5L7.5 21zM7 12.5l2 2M10 9.5l2 2M13 6.5l2 2';
+/** Saturation en oxygène : poumon et « O₂ ». */
+const OXYGEN = 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM10 13a2 2 0 1 0-4 0 2 2 0 0 0 4 0zM14 11.5h2.5l-2.5 3h2.5';
 
 const PATHS: Partial<Record<DocCategoryIcon, string>> = {
   imaging: IMAGING,
@@ -63,6 +71,10 @@ const PATHS: Partial<Record<DocCategoryIcon, string>> = {
   lungs: LUNGS,
   vessel: VESSEL,
   foot: FOOT,
+  pulse: PULSE,
+  thermo: THERMO,
+  ruler: RULER,
+  oxygen: OXYGEN,
   ribbon: RIBBON,
   talk: TALK,
   access: ACCESS,

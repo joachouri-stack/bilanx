@@ -37,6 +37,7 @@ export interface NavItem {
  */
 export const NAV: NavItem[] = [
   { href: '/tableau-de-bord', label: 'Accueil', short: 'Accueil', icon: 'home', status: 'available', group: 'main' },
+  { href: '/indicateurs', label: 'Tous les indicateurs', short: 'Indicateurs', icon: 'chart', status: 'available', group: 'main', section: 'indicateurs' },
   { href: '/glycemie', label: 'Glycémie', short: 'Glycémie', icon: 'drop', status: 'available', group: 'main', section: 'indicateurs' },
   { href: '/hba1c', label: 'HbA1c', short: 'HbA1c', icon: 'flask', status: 'available', group: 'main', section: 'indicateurs' },
   { href: '/poids', label: 'Poids', short: 'Poids', icon: 'scale', status: 'available', group: 'main', section: 'indicateurs' },

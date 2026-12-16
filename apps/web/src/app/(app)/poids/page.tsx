@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
-import { addDays, formatLocalDate } from '@bilanx/domain';
+import { addDays, bodyMassIndex, formatLocalDate, seriesStats } from '@bilanx/domain';
 import { demoToday } from '@/lib/demo-data';
 import { appContext, moduleAllowed } from '@/lib/server/context';
 import { weightAround, weightRange } from '@/lib/server/weight-data';
+import { vitals } from '@/lib/server/auth';
+import { StatsSummary } from '@/components/stats-summary';
 import { removeWeightAction } from '@/lib/server/actions';
 import { Card, Meta, PageHeader, Segmented, buttonClass } from '@/components/ui';
 import { AnalysesChart } from '@/components/analyses-chart';
@@ -36,7 +38,11 @@ export default async function WeightPage({ searchParams }: { searchParams: Promi
   const todayIso = formatLocalDate(today);
   const isDemo = ctx.active.kind === 'demo';
   const canWrite = !isDemo && moduleAllowed(ctx.active, 'activity', 'write');
-  const all = await weightRange(ctx, addDays(today, -3660), today, today);
+  const [all, latestVitals] = await Promise.all([
+    weightRange(ctx, addDays(today, -3660), today, today),
+    ctx.active.kind === 'real' && moduleAllowed(ctx.active, 'vitals') ? vitals().latest(ctx.user, ctx.active.access.profileId) : Promise.resolve(null),
+  ]);
+  const heightCm = latestVitals?.height?.value ?? null;
   const shown = all.filter((e) => e.day >= formatLocalDate(addDays(today, -days)));
   const last = all.at(-1) ?? null;
   const previous = all.at(-2) ?? null;
@@ -54,6 +60,12 @@ export default async function WeightPage({ searchParams }: { searchParams: Promi
       ['1 an', delta(365)],
     ] as const
   ).filter(([, d]) => d !== null) as [string, number][];
+  // Statistiques de la période affichée et de la période précédente (même durée), comme les autres indicateurs.
+  const prevFrom = formatLocalDate(addDays(today, -2 * days));
+  const periodFrom = formatLocalDate(addDays(today, -days));
+  const shownStats = seriesStats(shown.map((e) => e.kg));
+  const prevStats = days < 3660 ? seriesStats(all.filter((e) => e.day >= prevFrom && e.day < periodFrom).map((e) => e.kg)) : null;
+  const bmi = last && heightCm ? bodyMassIndex(last.kg, heightCm) : null;
   const sinceStart = last && first && first.day !== last.day ? Math.round((last.kg - first.kg) * 10) / 10 : null;
   const panel = 'group scroll-mt-20 rounded-[var(--radius-card,18px)] border border-line bg-surface shadow-[var(--shadow-card)]';
 
@@ -109,6 +121,7 @@ export default async function WeightPage({ searchParams }: { searchParams: Promi
                     all.length > 1 && maxE ? { dot: 'bg-amber', label: 'Plus haut', value: `${kg(maxE.kg)} kg` } : null,
                     sinceStart !== null && first ? { dot: 'bg-violet', label: `Depuis le ${fmtShort.format(new Date(t(first.day)))}`, value: change(sinceStart) } : null,
                     { dot: 'bg-petrol', label: 'Pesées', value: String(all.length) },
+                    bmi !== null ? { dot: 'bg-sage', label: 'IMC (calculé)', value: bmi.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) } : null,
                   ]
                     .filter((r): r is { dot: string; label: string; value: string } => r !== null)
                     .map((r) => (
@@ -156,6 +169,9 @@ export default async function WeightPage({ searchParams }: { searchParams: Promi
                 <div className="w-full sm:w-auto">
                   <Segmented label="Période" items={PERIODS.map(([d, l]) => ({ href: `/poids?periode=${d}`, label: l, current: d === days }))} />
                 </div>
+              </div>
+              <div className="mb-3">
+                <StatsSummary stats={shownStats} previous={prevStats} format={kg} unit="kg" periodLabel={PERIODS.find(([d]) => d === days)![1].replace('Tout', 'tout l’historique')} />
               </div>
               <AnalysesChart
                 points={shown.map((e) => ({ t: t(e.day), v: e.kg, label: kg(e.kg) }))}

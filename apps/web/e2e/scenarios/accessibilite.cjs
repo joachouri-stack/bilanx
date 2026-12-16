@@ -19,7 +19,7 @@ for(const [vw,tag,scheme] of [[{width:1280,height:900},'bureau','light'],[{width
  if(!tag.includes('mobile')){await p.goto(B+'/tableau-de-bord');await p.keyboard.press('Tab');const first=await p.evaluate(()=>document.activeElement?.textContent?.trim());const vis=await p.evaluate(()=>{const r=document.activeElement.getBoundingClientRect();return r.width>20&&r.height>10});await p.keyboard.press('Enter');await p.waitForTimeout(200);const after=await p.evaluate(()=>document.activeElement?.id);console.log(`clavier (${tag}) : 1re tabulation « ${first} » ${vis?'visible':'INVISIBLE'}, puis focus sur #${after}`);if(first!=='Aller au contenu'||!vis||after!=='contenu')results['clavier-evitement']={impact:'serious',help:'Lien d’évitement',pages:new Set([tag]),nodes:[first+' / '+after]}}
  // Profil réel (formulaires)
  await p.goto(B+'/parametres');await p.evaluate(()=>document.querySelectorAll('main#contenu details').forEach(d=>d.open=true));await audit(p,`${tag} réel /parametres (rubriques ouvertes)`,results);
- for(const u of ['/tableau-de-bord','/analyses/ajouter','/traitements','/medicaments','/journal','/documents','/rendez-vous','/contacts','/rapports','/famille','/parametres','/activite','/salle-de-sport','/salle-de-sport?vue=annee'])
+ for(const u of ['/tableau-de-bord','/analyses/ajouter','/traitements','/medicaments','/journal','/documents','/rendez-vous','/contacts','/rapports','/famille','/parametres','/activite','/salle-de-sport','/salle-de-sport?vue=annee','/indicateurs','/indicateurs/blood_pressure','/poids'])
   {await p.goto(B+u);await p.waitForLoadState('networkidle');await audit(p,`${tag} réel ${u}`,results)}
  // Profil de démonstration (données)
  if(tag.includes('mobile')){

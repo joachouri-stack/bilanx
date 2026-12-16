@@ -8,7 +8,7 @@ import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { ForbiddenError, MODULE_KEYS } from '@bilanx/profiles';
 import { appContext, DEMO_PROFILE_ID, PROFILE_COOKIE } from './context';
-import { addDays, CARE_PLAN_PRESETS, formatLocalDate, isGlucoseUnit } from '@bilanx/domain';
+import { addDays, CARE_PLAN_PRESETS, formatLocalDate, isGlucoseUnit, isVitalKind, parseLocalDate, VITAL_KINDS, zonedTimeToUtc } from '@bilanx/domain';
 import { buildReportPdf, SECTION_KEYS, type SectionKey } from '@bilanx/reports';
 import { SHARE_VIEWER_MINUTES } from '@bilanx/records';
 import type { DocumentCategory, ExamType, Folder, Specialty } from '@bilanx/documents';
@@ -24,6 +24,7 @@ import {
   glucose,
   appointments,
   carePlans,
+  vitals,
   contacts,
   auth,
   privacy,
@@ -1303,4 +1304,36 @@ export async function deleteCarePlanAction(fd: FormData): Promise<void> {
   if (ctx.active.kind === 'real') await carePlans().remove(ctx.user, ctx.active.access.profileId, str(fd, 'id'));
   revalidatePath('/tableau-de-bord');
   redirect('/rendez-vous?suivi_ok=supprime#mes-suivis');
+}
+
+
+// ───────────────────────── Indicateurs de santé ─────────────────────────
+/** Nouvelle mesure (tension, fréquence cardiaque…) à la date et à l'heure indiquées (heure de Paris). */
+export async function addVitalAction(_: FormState, fd: FormData): Promise<FormState> {
+  const ctx = await appContext();
+  const values = { kind: str(fd, 'kind'), value: str(fd, 'value'), value2: str(fd, 'value2'), date: str(fd, 'date'), time: str(fd, 'time'), note: str(fd, 'note') };
+  if (ctx.active.kind !== 'real') return { errors: { form: 'Le profil de démonstration est en lecture seule.' }, values };
+  const day = parseLocalDate(values.date);
+  const [h, m] = values.time.split(':').map(Number);
+  const measuredAt = day && Number.isInteger(h) && Number.isInteger(m) ? zonedTimeToUtc(day, h!, m!, 'Europe/Paris') : new Date(Number.NaN);
+  let r;
+  try {
+    r = await vitals().add(ctx.user, ctx.active.access.profileId, values.kind, { value: values.value, value2: values.value2 || null, measuredAt, note: values.note || null });
+  } catch (e) {
+    if (e instanceof ForbiddenError) return { attempt: crypto.randomUUID(), errors: { form: e.message }, values };
+    throw e;
+  }
+  if (!r.ok) return { attempt: crypto.randomUUID(), fieldErrors: r.errors, errors: { form: 'Vérifiez les champs signalés.' }, values };
+  revalidatePath('/indicateurs');
+  revalidatePath(`/indicateurs/${values.kind}`);
+  const label = isVitalKind(values.kind) ? VITAL_KINDS[values.kind].label : 'Mesure';
+  return { ok: true, attempt: crypto.randomUUID(), message: `${label} enregistrée.`, values: { kind: values.kind, date: values.date, time: values.time } };
+}
+
+export async function removeVitalAction(fd: FormData): Promise<void> {
+  const ctx = await appContext();
+  const kind = str(fd, 'kind');
+  if (ctx.active.kind === 'real') await vitals().remove(ctx.user, ctx.active.access.profileId, str(fd, 'id'));
+  revalidatePath('/indicateurs');
+  redirect(isVitalKind(kind) ? `/indicateurs/${kind}?supprime=1` : '/indicateurs');
 }
