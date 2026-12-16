@@ -54,7 +54,8 @@ export default async function DashboardPage() {
   const isSelf = ctx.active.kind === 'real' && ctx.active.access.relationship === 'self' && ctx.active.access.role === 'owner';
   const dateFr = new Intl.DateTimeFormat('fr-FR', { timeZone: DEMO_TIMEZONE, dateStyle: 'full' }).format(now);
 
-  // Chiffres du bandeau : glycémie moyenne sur 7 jours, glycémie d'aujourd'hui, prochain rendez-vous (seulement ceux qui existent).
+  // Chiffres du bandeau, 6 au plus (3 par ligne) : glycémie du jour, moyenne 7 jours, temps dans la cible, poids, tension, traitement.
+  // Seulement ceux qui ont une donnée (une donnée absente n'est jamais un zéro) ; le prochain rendez-vous complète s'il reste de la place.
   // L'HbA1c (tous les 3 mois) reste dans sa carte, plus bas.
   const heroItems: HeroItem[] = [];
   // Vert : dans la plage 70–180 ; orange : entre les deux (54–69 ou 181–250) ; rouge : hors plage (< 54 ou > 250).
@@ -66,6 +67,21 @@ export default async function DashboardPage() {
   // Écart à la plage 70–180 (0 dans la plage) : sert à dire si la moyenne s'en rapproche.
   const offRange = (v: number) => (v > 180 ? v - 180 : v < 70 ? 70 - v : 0);
 
+  // Glycémie : moyenne d'aujourd'hui (capteur, sinon mesures au doigt du jour) — elle bouge au fil de la journée.
+  const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: DEMO_TIMEZONE }).format(now);
+  const meterToday = data.meter?.week.find((d) => d.date === todayKey)?.readings ?? [];
+  const todayMean = data.sensor?.today.mean ?? (meterToday.length ? meterToday.reduce((a, r) => a + r.mgdl, 0) / meterToday.length : null);
+  if (todayMean != null) {
+    heroItems.push({
+      icon: 'drop',
+      label: 'Glycémie',
+      value: formatGlucose(todayMean, UNIT),
+      sub: `${UNIT} · auj.`,
+      dot: level(todayMean),
+      dotLabel: levelLabel(todayMean, 'Moyenne du jour'),
+      href: '/glycemie',
+    });
+  }
   const mean7 = data.sensor?.mean7 ?? data.meter?.mean7 ?? null;
   const prev7 = data.sensor ? data.sensor.meanPrev7 : (data.meter?.meanPrev7 ?? null);
   if (mean7 != null) {
@@ -92,37 +108,20 @@ export default async function DashboardPage() {
       href: '/glycemie?periode=7',
     });
   }
-  // Glycémie : moyenne d'aujourd'hui (capteur, sinon mesures au doigt du jour) — elle bouge au fil de la journée.
-  const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: DEMO_TIMEZONE }).format(now);
-  const meterToday = data.meter?.week.find((d) => d.date === todayKey)?.readings ?? [];
-  const todayMean = data.sensor?.today.mean ?? (meterToday.length ? meterToday.reduce((a, r) => a + r.mgdl, 0) / meterToday.length : null);
-  if (todayMean != null) {
+  // Temps dans la cible aujourd'hui (capteur seulement : il faut des mesures continues).
+  const tToday = data.sensor?.today;
+  if (tToday && tToday.count > 0) {
     heroItems.push({
-      icon: 'drop',
-      label: 'Glycémie',
-      value: formatGlucose(todayMean, UNIT),
-      sub: `${UNIT} · auj.`,
-      dot: level(todayMean),
-      dotLabel: levelLabel(todayMean, 'Moyenne du jour'),
+      icon: 'target',
+      label: 'Dans la cible',
+      value: String(Math.round(tToday.pctInRange)),
+      unit: '%',
+      sub: 'aujourd’hui',
       href: '/glycemie',
     });
   }
-  const nextA = data.appointments?.upcoming[0];
-  if (nextA) {
-    const days = Math.round((Date.UTC(...ymdParis(nextA.startsAt)) - Date.UTC(...ymdParis(now))) / 86_400_000);
-    const when = new Intl.DateTimeFormat('fr-FR', { timeZone: DEMO_TIMEZONE, day: 'numeric', month: 'short' }).format(nextA.startsAt).replace('.', '');
-    heroItems.push({
-      icon: 'calendar',
-      label: 'RDV',
-      value: days <= 0 ? 'Auj.' : days === 1 ? 'Demain' : `J-${days}`,
-      sub: when,
-      href: '/rendez-vous',
-    });
-  }
-
-  // Moins de 3 chiffres : le poids complète le bandeau.
   const w = data.weight;
-  if (heroItems.length < 3 && w?.last) {
+  if (w?.last) {
     const c = w.change30;
     heroItems.push({
       icon: 'scale',
@@ -131,6 +130,44 @@ export default async function DashboardPage() {
       unit: 'kg',
       sub: c === null ? 'dernière pesée' : `${c < 0 ? '↓' : c > 0 ? '↑' : '='} ${Math.abs(c).toLocaleString('fr-FR', { minimumFractionDigits: 1 })} kg · 1 mois`,
       href: '/poids',
+    });
+  }
+  // Tension : dernière mesure enregistrée, en mmHg, avec son jour (aucune interprétation).
+  const bp = data.bloodPressure;
+  if (bp && bp.value2 !== null) {
+    const bpDay = new Intl.DateTimeFormat('en-CA', { timeZone: DEMO_TIMEZONE }).format(bp.measuredAt);
+    heroItems.push({
+      icon: 'heart',
+      label: 'Tension',
+      value: `${Math.round(bp.value)}/${Math.round(bp.value2)}`,
+      sub:
+        bpDay === todayKey
+          ? 'mmHg · auj.'
+          : `mmHg · ${new Intl.DateTimeFormat('fr-FR', { timeZone: DEMO_TIMEZONE, day: 'numeric', month: 'short' }).format(bp.measuredAt).replace('.', '')}`,
+      href: '/indicateurs',
+    });
+  }
+  // Traitement : prises notées sur les prises prévues aujourd'hui (rien s'il n'y a aucune prise prévue).
+  const meds = data.today_?.meds;
+  if (meds && meds.planned > 0) {
+    heroItems.push({
+      icon: 'pill',
+      label: 'Traitement',
+      value: `${meds.taken}/${meds.planned}`,
+      sub: meds.planned > 1 ? 'prises' : 'prise',
+      href: '/medicaments#prises',
+    });
+  }
+  const nextA = data.appointments?.upcoming[0];
+  if (nextA && heroItems.length < 6) {
+    const days = Math.round((Date.UTC(...ymdParis(nextA.startsAt)) - Date.UTC(...ymdParis(now))) / 86_400_000);
+    const when = new Intl.DateTimeFormat('fr-FR', { timeZone: DEMO_TIMEZONE, day: 'numeric', month: 'short' }).format(nextA.startsAt).replace('.', '');
+    heroItems.push({
+      icon: 'calendar',
+      label: 'RDV',
+      value: days <= 0 ? 'Auj.' : days === 1 ? 'Demain' : `J-${days}`,
+      sub: when,
+      href: '/rendez-vous',
     });
   }
 
@@ -180,12 +217,13 @@ export default async function DashboardPage() {
         {data.showGlucose && (
           <GlucoseCard sensor={data.sensor} meter={data.meter} unit={UNIT} today={data.today} isDemo={isDemo} canWrite={canWrite('glucose')} />
         )}
+        {/* À surveiller : derniers résultats en dehors des valeurs de référence du laboratoire, recalculés à chaque analyse enregistrée.
+            Seulement s'il y a un résultat à signaler (le message « tout va bien » est retiré). */}
+        {data.showLab && data.watch.length > 0 && <WatchCard watch={data.watch} />}
         {data.showLab && <Hba1cCard points={data.hba1c} unit={A1C} canWrite={canWrite('lab')} />}
         {data.weight && <WeightCard weight={data.weight} canWrite={canWrite('activity')} isDemo={isDemo} />}
         {data.today_ && <TodayCard data={data.today_} />}
         {data.appointments && <AppointmentCard data={data.appointments} now={now} />}
-        {/* Seulement s'il y a un résultat à signaler (le message « tout va bien » est retiré). */}
-        {data.showLab && data.watch.length > 0 && <WatchCard watch={data.watch} />}
       </div>
 
       {data.docs && <DocumentsCard docs={data.docs} />}

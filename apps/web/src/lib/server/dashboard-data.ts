@@ -24,10 +24,10 @@ import {
   type GlucoseStats,
   type LocalDate,
 } from '@bilanx/domain';
-import type { AppointmentRow, DoseOfDay } from '@bilanx/records';
+import type { AppointmentRow, DoseOfDay, VitalRow } from '@bilanx/records';
 import { DEMO_NEXT_APPOINTMENT, DEMO_TIMEZONE, demoDay, demoToday } from '@/lib/demo-data';
 import { DOC_SHORTCUTS } from '@/lib/document-categories';
-import { appointments, carePlans, documents, glucose, journal, profiles } from './auth';
+import { appointments, carePlans, documents, glucose, journal, profiles, vitals } from './auth';
 import { moduleAllowed, type AppContext } from './context';
 import { isNumericLab, labResults, sensorRange, type LabRow, type NumericLabRow } from './data';
 import { insulinDoses, insulinProducts } from './insulin-data';
@@ -223,6 +223,8 @@ export interface DashboardData {
   hba1c: Hba1cPoint[];
   /** Dernier résultat de chaque analyse (hors HbA1c) en dehors des valeurs de référence. */
   watch: NumericLabRow[];
+  /** Dernière tension artérielle enregistrée (null sans mesure : jamais un zéro). */
+  bloodPressure: VitalRow | null;
   today_: TodaySummary | null;
   appointments: AppointmentsSummary | null;
   steps: StepsSummary | null;
@@ -409,8 +411,9 @@ export async function dashboardData(ctx: AppContext, now = new Date()): Promise<
   const showActivity = moduleAllowed(ctx.active, 'activity');
   const showAppointments = moduleAllowed(ctx.active, 'appointments');
   const showDocs = !!real && moduleAllowed(ctx.active, 'documents');
+  const showVitals = !!real && moduleAllowed(ctx.active, 'vitals');
 
-  const [cap, sensor, labs, medsNow, medsToday, products, doses, steps, goal, appts, plans, docs, anyGlucose, gymDays, weights] = await Promise.all([
+  const [cap, sensor, labs, medsNow, medsToday, products, doses, steps, goal, appts, plans, docs, anyGlucose, gymDays, weights, vitalsLatest] = await Promise.all([
     showGlucose ? capillaryReadings(ctx, today, now) : Promise.resolve([] as Reading[]),
     showGlucose ? sensorSummary(ctx, today, now) : Promise.resolve(null),
     showLab ? labResults(ctx) : Promise.resolve([] as LabRow[]),
@@ -426,6 +429,7 @@ export async function dashboardData(ctx: AppContext, now = new Date()): Promise<
     showGlucose ? hasAnyGlucose(ctx) : Promise.resolve(false),
     showActivity ? gymHistory(ctx, today, now) : Promise.resolve(null),
     showActivity ? weightRange(ctx, addDays(today, -200), today, today) : Promise.resolve(null),
+    showVitals && real ? vitals().latest(ctx.user, real.profileId) : Promise.resolve(null),
   ]);
 
   const meter = meterSummary(cap, now, today);
@@ -581,6 +585,7 @@ export async function dashboardData(ctx: AppContext, now = new Date()): Promise<
     labsCount: labs.length,
     hba1c,
     watch,
+    bloodPressure: vitalsLatest?.blood_pressure ?? null,
     today_: todaySummary,
     appointments: appointmentsSummary,
     steps: stepsSummary,

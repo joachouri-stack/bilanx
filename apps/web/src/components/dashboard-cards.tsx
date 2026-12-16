@@ -354,7 +354,7 @@ function MeterWeek({ week, unit }: { week: { date: string; readings: { at: Date;
 
 /* ------------------------------------------------------------------ Bandeau d'accueil */
 
-/** Bandeau coloré en haut du tableau de bord : salutation, date et 3 chiffres du jour au plus. */
+/** Un chiffre du bandeau d'accueil (6 au plus, 3 par ligne). */
 export interface HeroItem {
   icon: IconName;
   label: string;
@@ -378,9 +378,13 @@ const HERO_TONE: Record<string, { bar: string; chip: string }> = {
   drop: { bar: 'var(--glucose)', chip: 'bg-glucose-2 text-glucose' },
   calendar: { bar: 'var(--violet)', chip: 'bg-violet-2 text-violet' },
   scale: { bar: 'var(--indigo)', chip: 'bg-indigo-2 text-indigo' },
+  chart: { bar: 'var(--petrol)', chip: 'bg-petrol-2 text-petrol' },
+  target: { bar: 'var(--sage)', chip: 'bg-sage-2 text-sage' },
+  heart: { bar: 'var(--rose)', chip: 'bg-rose-2 text-rose' },
+  pill: { bar: 'var(--amber)', chip: 'bg-amber-2 text-amber' },
 };
 
-/** Bandeau coloré en haut du tableau de bord : salutation, date et 3 chiffres clés au plus (cartes pleines, bien contrastées). */
+/** Bandeau coloré en haut du tableau de bord : salutation, date et jusqu'à 6 chiffres clés (3 par ligne, cartes pleines, bien contrastées). */
 export function DashboardHero({ title, subtitle, items }: { title: string; subtitle: React.ReactNode; items: HeroItem[] }) {
   return (
     <section
@@ -409,7 +413,7 @@ export function DashboardHero({ title, subtitle, items }: { title: string; subti
                   </span>
                   <span className="mt-auto pt-2">
                     <span className="tabular block whitespace-nowrap leading-none">
-                      <span className="text-[26px] font-bold tracking-tight sm:text-3xl">{it.value}</span>
+                      <span className={`font-bold tracking-tight sm:text-3xl ${it.value.length > 5 ? 'text-[21px]' : 'text-[26px]'}`}>{it.value}</span>
                       {it.unit && <span className="ml-1 text-[13px] font-medium text-ink-3">{it.unit}</span>}
                       {it.dot && (
                         <span className={`ml-1.5 inline-block size-3 -translate-y-1 rounded-full ${HERO_DOT[it.dot]}`} title={it.dotLabel}>

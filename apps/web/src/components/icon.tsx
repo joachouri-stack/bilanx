@@ -41,6 +41,10 @@ export const ICONS = {
   /** Journal / repas : fourchette et couteau. */
   meal: 'M5 3v5a2 2 0 0 0 4 0V3M7 10v11M17 21V3c-2.2 1.4-3.5 4.2-3.5 7.5V13H17',
   journal: 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3',
+  /** Tension artérielle : cœur. */
+  heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z',
+  /** Temps dans la cible : cible. */
+  target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12.01V12',
   /** Médicament : gélule. */
   pill: 'M10.5 20.5a5 5 0 0 1-7-7l7-7a5 5 0 0 1 7 7zM7 10l7 7',
   /** Insuline : seringue. */
