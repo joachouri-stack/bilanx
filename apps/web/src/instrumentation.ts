@@ -63,6 +63,8 @@ export async function register() {
     try {
       const n = await reminders().runCarePlans();
       if (n) console.info(`Suivis réguliers : ${n} notification(s) envoyée(s).`);
+      const r = await reminders().runRenewals();
+      if (r) console.info(`Renouvellements : ${r} notification(s) envoyée(s).`);
     } catch (e) {
       console.error('Suivis réguliers en échec :', (e as Error).message);
     } finally {

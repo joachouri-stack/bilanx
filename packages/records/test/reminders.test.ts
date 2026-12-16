@@ -187,4 +187,31 @@ describe.skipIf(!TEST_DB)('rappels de prise par notification (PostgreSQL réel)'
     // Marc n'a pas accès au profil de Jo.
     await expect(care.list(marc, pid)).rejects.toBeInstanceOf(ForbiddenError);
   });
+
+  it('renouvellement : stock estimé bas → une notification ; effets indésirables déclarés', async () => {
+    at('2026-11-22T09:00:00Z'); // 10 h à Paris
+    const [met] = (await meds.list(jo, pid)).current.filter((m) => m.name === 'Metformine');
+    expect(met).toBeTruthy();
+    // 10 comprimés comptés aujourd'hui, 2 par jour : 5 jours de stock (alerte à 7 jours).
+    expect(await meds.setStock(jo, pid, met!.id, 'beaucoup', '7')).toMatchObject({ ok: false });
+    expect(await meds.setStock(jo, pid, met!.id, '10', '7')).toEqual({ ok: true });
+    expect((await meds.get(jo, pid, met!.id))).toMatchObject({ stockUnits: 10, stockOn: '2026-11-22', renewAlertDays: 7 });
+    const before = push.received.length;
+    expect(await rem.runRenewals()).toBeGreaterThanOrEqual(1);
+    const n = push.received.at(-1)!;
+    expect(n.payload.title).toBe('Pensez au renouvellement');
+    expect(n.payload.body).toMatch(/environ 5 jours de stock \(jusqu’au 26 nov\)/);
+    expect(n.payload.url).toBe(`/medicaments/${met!.id}`);
+    expect(await rem.runRenewals()).toBe(0); // une seule fois par échéance
+    expect(push.received.length).toBeGreaterThan(before);
+
+    // Effets indésirables : rattachés au médicament, intensité 0–10, jamais dans le futur.
+    expect(await meds.addEffect(jo, pid, { medicationId: met!.id, occurredOn: '2026-11-30', description: 'Nausées', severity: '4' })).toMatchObject({ ok: false });
+    expect(await meds.addEffect(jo, pid, { medicationId: met!.id, occurredOn: '2026-11-21', description: 'Nausées le matin', severity: '4' })).toEqual({ ok: true });
+    const fx = await meds.effects(jo, pid, met!.id);
+    expect(fx).toEqual([expect.objectContaining({ description: 'Nausées le matin', severity: 4, occurredOn: '2026-11-21' })]);
+    expect(await meds.removeEffect(jo, pid, fx[0]!.id)).toBe(true);
+    expect(await meds.effects(jo, pid)).toEqual([]);
+    await expect(meds.effects(marc, pid)).rejects.toBeInstanceOf(ForbiddenError);
+  });
 });

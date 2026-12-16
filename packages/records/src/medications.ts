@@ -41,6 +41,18 @@ export interface MedicationRow {
   createdAt: Date;
   /** Ordonnance d'origine (traitement lu puis confirmé), sinon null. */
   documentId: string | null;
+  /** Dernier comptage du stock (unités) et son jour ; délai d'alerte de renouvellement (jours). */
+  stockUnits: number | null;
+  stockOn: string | null;
+  renewAlertDays: number;
+}
+
+export interface AdverseEffectRow {
+  id: string;
+  medicationId: string | null;
+  occurredOn: string;
+  description: string;
+  severity: number | null;
 }
 
 export interface DoseOfDay {
@@ -71,8 +83,12 @@ type Row = {
   replaces_id: string | null;
   created_at: Date;
   document_id: string | null;
+  stock_units: string | null;
+  stock_on: string | null;
+  renew_alert_days: number;
 };
-const COLS = 'id, name, strength, posology_text, schedule, start_date::text, end_date::text, prescriber, status, stopped_on::text, stop_reason, replaces_id, created_at, document_id';
+const COLS =
+  'id, name, strength, posology_text, schedule, start_date::text, end_date::text, prescriber, status, stopped_on::text, stop_reason, replaces_id, created_at, document_id, stock_units, stock_on::text, renew_alert_days';
 const toRow = (r: Row): MedicationRow => ({
   id: r.id,
   name: r.name,
@@ -88,6 +104,9 @@ const toRow = (r: Row): MedicationRow => ({
   replacesId: r.replaces_id,
   createdAt: r.created_at,
   documentId: r.document_id,
+  stockUnits: r.stock_units === null ? null : Number(r.stock_units),
+  stockOn: r.stock_on,
+  renewAlertDays: r.renew_alert_days,
 });
 
 /**
@@ -199,8 +218,68 @@ export function createMedicationsService(cfg: MedicationsConfig) {
         VALUES (${profileId}, ${m.name}, ${m.strength}, ${m.posology}, ${tx.json(m.schedule as never)}, ${eff}, ${m.endDate}, ${m.prescriber}, 'active',
                 'manual', ${actor.accountId}, ${now()}, ${actor.accountId}, ${now()}, ${id})
         RETURNING id`;
+      // Même boîte, nouvelle posologie : le stock compté et le délai d'alerte suivent la nouvelle version.
+      await tx`UPDATE medication n SET stock_units = o.stock_units, stock_on = o.stock_on, renew_alert_days = o.renew_alert_days
+               FROM medication o WHERE n.id = ${r!.id} AND o.id = ${id}`;
       return { ok: true as const, id: r!.id };
     });
+  }
+
+  /** Comptage du stock aujourd'hui (unités : comprimés, gélules…) et délai d'alerte de renouvellement. */
+  async function setStock(actor: Actor, profileId: string, id: string, units: string, alertDays: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    if (!UUID.test(id)) return { ok: false, error: 'Traitement introuvable.' };
+    const t = units.trim().replace(',', '.');
+    const n = t === '' ? null : Number(t);
+    if (n !== null && (!/^\d{1,5}(\.\d)?$/.test(t) || n > 100000)) return { ok: false, error: 'Indiquez le nombre d’unités restantes (ex. 28).' };
+    const a = Number(alertDays || 7);
+    if (!Number.isInteger(a) || a < 1 || a > 60) return { ok: false, error: 'Délai d’alerte entre 1 et 60 jours.' };
+    const r = await P.withProfileData(actor, profileId, 'medications', 'write', (tx) =>
+      tx`UPDATE medication SET stock_units = ${n}, stock_on = ${n === null ? null : today()}, renew_alert_days = ${a}, updated_at = ${now()}
+         WHERE id = ${id} AND profile_id = ${profileId} AND deleted_at IS NULL RETURNING id`,
+    );
+    return r.length ? { ok: true } : { ok: false, error: 'Traitement introuvable.' };
+  }
+
+  /** Effets indésirables déclarés (les plus récents d'abord), pour un médicament ou pour tout le profil. */
+  async function effects(actor: Actor, profileId: string, medicationId?: string): Promise<AdverseEffectRow[]> {
+    const rows = await P.withProfileData(actor, profileId, 'medications', 'read', (tx) =>
+      tx<{ id: string; medication_id: string | null; occurred_on: string; description: string; severity: number | null }[]>`
+        SELECT id, medication_id, occurred_on::text, description, severity FROM adverse_effect
+        WHERE profile_id = ${profileId} AND deleted_at IS NULL AND (${medicationId ?? null}::uuid IS NULL OR medication_id = ${medicationId ?? null})
+        ORDER BY occurred_on DESC, created_at DESC`,
+    );
+    return rows.map((r) => ({ id: r.id, medicationId: r.medication_id, occurredOn: r.occurred_on, description: r.description, severity: r.severity }));
+  }
+
+  async function addEffect(
+    actor: Actor,
+    profileId: string,
+    input: { medicationId: string | null; occurredOn: string; description: string; severity: string },
+  ): Promise<{ ok: true } | { ok: false; errors: Partial<Record<'occurredOn' | 'description' | 'severity', string>> }> {
+    const errors: Partial<Record<'occurredOn' | 'description' | 'severity', string>> = {};
+    const description = input.description.trim();
+    if (!description) errors.description = 'Décrivez l’effet ressenti.';
+    else if (description.length > 500) errors.description = '500 caractères maximum.';
+    if (!parseLocalDate(input.occurredOn) || input.occurredOn > today()) errors.occurredOn = 'Date invalide (pas dans le futur).';
+    const sev = input.severity.trim() === '' ? null : Number(input.severity);
+    if (sev !== null && (!Number.isInteger(sev) || sev < 0 || sev > 10)) errors.severity = 'Intensité de 0 à 10.';
+    if (Object.keys(errors).length) return { ok: false, errors };
+    const med = input.medicationId && UUID.test(input.medicationId) ? input.medicationId : null;
+    await P.withProfileData(actor, profileId, 'medications', 'write', async (tx) => {
+      // Médicament rattaché : seulement un médicament de ce profil.
+      const [m] = med ? await tx<{ id: string }[]>`SELECT id FROM medication WHERE id = ${med} AND profile_id = ${profileId}` : [];
+      await tx`INSERT INTO adverse_effect (profile_id, medication_id, occurred_on, description, severity, created_by, created_at)
+               VALUES (${profileId}, ${m?.id ?? null}, ${input.occurredOn}, ${description}, ${sev}, ${actor.accountId}, ${now()})`;
+    });
+    return { ok: true };
+  }
+
+  async function removeEffect(actor: Actor, profileId: string, id: string): Promise<boolean> {
+    if (!UUID.test(id)) return false;
+    const r = await P.withProfileData(actor, profileId, 'medications', 'write', (tx) =>
+      tx`UPDATE adverse_effect SET deleted_at = ${now()} WHERE id = ${id} AND profile_id = ${profileId} AND deleted_at IS NULL RETURNING id`,
+    );
+    return r.length > 0;
   }
 
   /** Arrêt du traitement à partir de `date` (ce jour-là n'est plus prévu). */
@@ -301,7 +380,7 @@ export function createMedicationsService(cfg: MedicationsConfig) {
     });
   }
 
-  return { list, get, save, change, stop, remove, day, record, followUp, followUpRange };
+  return { list, get, save, change, stop, remove, day, record, followUp, followUpRange, setStock, effects, addEffect, removeEffect };
 }
 
 export type MedicationsService = ReturnType<typeof createMedicationsService>;

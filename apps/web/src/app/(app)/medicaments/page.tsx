@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { addDays, compareLocalDates, formatLocalDate, formatNumberFr, parseLocalDate } from '@bilanx/domain';
+import { addDays, compareLocalDates, formatLocalDate, formatNumberFr, parseLocalDate, stockForecast } from '@bilanx/domain';
 import { isOngoing, type DoseOfDay, type MedicationRow } from '@bilanx/records';
 import { demoToday } from '@/lib/demo-data';
 import { appContext, moduleAllowed } from '@/lib/server/context';
@@ -26,6 +26,7 @@ const n = (v: number, one: string, many: string) => `${v} ${v > 1 ? many : one}`
 function MedRow({ m }: { m: MedicationRow }) {
   const today = formatLocalDate(demoToday());
   const ongoing = isOngoing(m, today);
+  const stock = ongoing ? stockForecast({ stockUnits: m.stockUnits, stockOn: m.stockOn, schedule: m.schedule, alertDays: m.renewAlertDays }, today) : null;
   const ended = m.stoppedOn
     ? `${ongoing ? 'arrêt prévu le' : 'arrêté le'} ${dateFr(m.stoppedOn)}`
     : m.endDate
@@ -53,6 +54,11 @@ function MedRow({ m }: { m: MedicationRow }) {
               <Chip tone="neutral">{m.status === 'stopped' ? 'arrêté' : 'terminé'}</Chip>
             </span>
           ) : null}
+          {stock && (stock.status === 'low' || stock.status === 'out') && (
+            <span className="mt-1 inline-block">
+              <Chip tone={stock.status === 'out' ? 'red' : 'amber'}>{stock.status === 'out' ? 'stock épuisé ?' : `stock : ${stock.daysLeft} j · à renouveler`}</Chip>
+            </span>
+          )}
         </span>
         <Icon name="chevronRight" className="size-5 shrink-0 text-ink-3" />
       </Link>

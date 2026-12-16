@@ -1,16 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { formatLocalDate } from '@bilanx/domain';
+import { formatLocalDate, stockForecast } from '@bilanx/domain';
 import { isOngoing, lastDay, type MedicationRow } from '@bilanx/records';
 import { DEMO_MEDICATIONS, demoToday } from '@/lib/demo-data';
 import { appContext, moduleAllowed } from '@/lib/server/context';
 import { medications } from '@/lib/server/auth';
-import { deleteMedicationAction } from '@/lib/server/actions';
+import { deleteMedicationAction, removeEffectAction } from '@/lib/server/actions';
 import { buttonClass, Card, CardHeader, Chip, Meta, PageHeader } from '@/components/ui';
 import { Icon } from '@/components/icon';
 import { ConfirmDelete } from '@/components/autres-confirmer';
 import { MedicationForm, StopMedicationForm } from '@/components/medication-forms';
+import { EffectForm, StockForm } from '@/components/medication-extras';
 import { ModuleForbidden } from '@/components/module-forbidden';
 
 export const metadata: Metadata = { title: 'Médicament' };
@@ -52,12 +53,16 @@ export default async function MedicationPage({
       ? await medications().get(ctx.user, ctx.active.access.profileId, id)
       : (() => {
           const d = DEMO_MEDICATIONS.find((x) => x.id === id);
-          return d ? { ...d, history: [] } : null;
+          return d ? { ...d, stockUnits: null, stockOn: null, renewAlertDays: 7, history: [] } : null;
         })();
   if (!m) notFound();
   const canWrite = !isDemo && moduleAllowed(ctx.active, 'medications', 'write');
   const today = formatLocalDate(demoToday());
   const active = isOngoing(m, today);
+  const stock = stockForecast({ stockUnits: m.stockUnits, stockOn: m.stockOn, schedule: m.schedule, alertDays: m.renewAlertDays }, today);
+  const effects = ctx.active.kind === 'real' ? await medications().effects(ctx.user, ctx.active.access.profileId, m.id) : [];
+  const fmtShortD = (iso: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long' }).format(new Date(`${iso}T12:00:00Z`));
+  const endSoon = active && m.endDate && m.endDate >= today && (Date.parse(m.endDate) - Date.parse(today)) / 86_400_000 <= m.renewAlertDays;
   const until = lastDay(m);
   const msg = sp.cree ? 'Médicament ajouté.' : sp.modifie ? 'Saisie corrigée.' : sp.change ? 'Nouvelle prescription enregistrée ; l’ancienne est conservée dans l’historique.' : sp.arrete ? 'Arrêt enregistré.' : null;
   const defaults = {
@@ -126,6 +131,67 @@ export default async function MedicationPage({
               BILANX ne le modifie jamais et ne propose aucune dose.
             </Meta>
           </Card>
+
+          {active && !isDemo && (
+            <Card id="stock" className="scroll-mt-20">
+              <CardHeader title="Stock et renouvellement" />
+              {stock.status === 'unknown' ? (
+                <p className="text-sm text-ink-2">
+                  {m.stockUnits === null
+                    ? 'Indiquez combien il vous en reste : BILANX estimera jusqu’à quand vous en aurez et vous préviendra avant.'
+                    : 'Stock non estimable : les quantités par prise ne sont pas des nombres (ex. « si besoin »).'}
+                </p>
+              ) : (
+                <div className={`rounded-xl px-4 py-3 ${stock.status === 'ok' ? 'bg-surface-2' : stock.status === 'low' ? 'bg-amber-2 text-amber' : 'bg-red-2 text-red'}`}>
+                  <p className="text-lg font-bold">
+                    {stock.status === 'out'
+                      ? 'Stock probablement épuisé'
+                      : `≈ ${String(stock.remaining).replace('.', ',')} unité${stock.remaining! > 1 ? 's' : ''} · ${stock.daysLeft} jour${stock.daysLeft! > 1 ? 's' : ''}`}
+                  </p>
+                  <p className="text-sm">
+                    {stock.runsOutOn ? `Jusqu’au ${fmtShortD(stock.runsOutOn)} environ` : 'Pensez à l’ordonnance ou à la pharmacie'}
+                    {` · ${String(stock.daily).replace('.', ',')} par jour · compté le ${fmtShortD(m.stockOn!)}`}
+                  </p>
+                  {stock.status !== 'ok' && <p className="mt-1 text-sm font-semibold">Pensez au renouvellement.</p>}
+                </div>
+              )}
+              {endSoon && <p className="mt-2 text-sm font-medium text-amber">Traitement prévu jusqu’au {fmtShortD(m.endDate!)} : pensez à l’ordonnance si vous devez le poursuivre.</p>}
+              {canWrite && (
+                <div className="mt-4">
+                  <StockForm id={m.id} units={m.stockUnits} alertDays={m.renewAlertDays} />
+                </div>
+              )}
+              <Meta className="mt-2">Estimation d’après le schéma de prise. Vous recevrez une notification avant la fin du stock si les rappels sont activés sur ce téléphone.</Meta>
+            </Card>
+          )}
+
+          {!isDemo && (
+            <Card id="effets" className="scroll-mt-20">
+              <CardHeader title="Effets indésirables" />
+              {effects.length ? (
+                <ul className="mb-3 divide-y divide-line">
+                  {effects.map((e) => (
+                    <li key={e.id} className="flex items-center gap-3 py-2.5">
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium">{e.description}</span>
+                        <span className="block text-[13px] text-ink-3">
+                          {fmtShortD(e.occurredOn)}
+                          {e.severity !== null ? ` · intensité ${e.severity}/10` : ''}
+                        </span>
+                      </span>
+                      {canWrite && (
+                        <ConfirmDelete action={removeEffectAction} fields={{ id: e.id, medicationId: m.id }} label="×" summaryAriaLabel={`Supprimer l’effet « ${e.description} »`} />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mb-3 text-sm text-ink-2">Aucun effet indésirable noté.</p>
+              )}
+              {canWrite && <EffectForm medicationId={m.id} today={today} />}
+              <Meta className="mt-2">À signaler à votre médecin ou à votre pharmacien. BILANX ne modifie jamais un traitement et ne donne aucun avis.</Meta>
+            </Card>
+          )}
 
           {active && m.schedule.length > 0 && (
             <Card>

@@ -10,7 +10,7 @@
  */
 import { createECDH, hkdfSync } from 'node:crypto';
 import webpush from 'web-push';
-import { formatLocalDate, localDateOf, plannedFor, type ScheduleSlot } from '@bilanx/domain';
+import { formatLocalDate, localDateOf, plannedFor, stockForecast, type ScheduleSlot } from '@bilanx/domain';
 import { writeAudit } from '@bilanx/auth';
 import type { Sql } from '@bilanx/db';
 import { canAccess, type Actor, type ProfilesService } from '@bilanx/profiles';
@@ -267,7 +267,62 @@ export function createRemindersService(cfg: RemindersConfig) {
     return sent;
   }
 
-  return { vapidPublicKey: () => vapid.publicKey, subscribe, unsubscribe, devices, removeDevice, prefs, setPrefs, sendTest, runDue, runCarePlans };
+  /**
+   * Renouvellement : « pensez à renouveler » quand le stock estimé passe sous le délai d'alerte, ou quand la fin
+   * prévue du traitement approche. Une notification par échéance et par compte, en journée (9 h – 20 h).
+   * Nom du médicament affiché seulement si la personne l'a demandé pour ses rappels de prise.
+   */
+  async function runRenewals(): Promise<number> {
+    const at = now();
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(at));
+    if (hour < 9 || hour >= 20) return 0;
+    const today = formatLocalDate(localDateOf(at, tz));
+    const accounts = await sql<{ account_id: string }[]>`SELECT DISTINCT account_id FROM push_subscription`;
+    const fmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    let sent = 0;
+    for (const { account_id } of accounts) {
+      const accesses = (await P.listProfiles(account_id)).filter((a) => canAccess(a.role, a.permissions, 'medications', 'read'));
+      for (const access of accesses) {
+        const due = await sql.begin(async (tx) => {
+          await tx`SELECT set_config('app.account_id', ${account_id}, true), set_config('app.profile_id', ${access.profileId}, true)`;
+          const meds = await tx<{ id: string; name: string; schedule: ScheduleSlot[]; end_date: string | null; stopped_on: string | null; stock_units: string | null; stock_on: string | null; renew_alert_days: number }[]>`
+            SELECT id, name, schedule, end_date::text, stopped_on::text, stock_units, stock_on::text, renew_alert_days FROM medication
+            WHERE profile_id = ${access.profileId} AND deleted_at IS NULL AND status = 'active' AND (stopped_on IS NULL OR stopped_on > ${today})`;
+          const [pref] = await tx<{ show_names: boolean }[]>`SELECT show_names FROM reminder_pref WHERE account_id = ${account_id} AND profile_id = ${access.profileId}`;
+          const out: { name: string; text: string; id: string }[] = [];
+          for (const m of meds) {
+            const f = stockForecast({ stockUnits: m.stock_units === null ? null : Number(m.stock_units), stockOn: m.stock_on, schedule: m.schedule, alertDays: m.renew_alert_days }, today);
+            const endSoon = m.end_date && m.end_date >= today && (Date.parse(m.end_date) - Date.parse(today)) / 86_400_000 <= m.renew_alert_days;
+            let alertOn: string | null = null;
+            let text = '';
+            if (f.status === 'low' || f.status === 'out') {
+              alertOn = f.runsOutOn ?? today;
+              text = f.status === 'out' ? 'stock probablement épuisé' : `environ ${f.daysLeft} jour${f.daysLeft! > 1 ? 's' : ''} de stock (jusqu’au ${fmt.format(new Date(`${f.runsOutOn}T12:00:00Z`)).replace('.', '')})`;
+            } else if (endSoon) {
+              alertOn = m.end_date;
+              text = `traitement prévu jusqu’au ${fmt.format(new Date(`${m.end_date}T12:00:00Z`)).replace('.', '')}`;
+            }
+            if (!alertOn) continue;
+            const [first] = await tx`
+              INSERT INTO medication_renewal_notified (medication_id, alert_on, account_id, sent_at) VALUES (${m.id}, ${alertOn}, ${account_id}, ${at})
+              ON CONFLICT DO NOTHING RETURNING medication_id`;
+            if (first) out.push({ name: pref?.show_names ? m.name : 'Un traitement', text, id: m.id });
+          }
+          return out;
+        });
+        if (!due.length) continue;
+        const subs = await sql<Sub[]>`SELECT id, endpoint, p256dh, auth FROM push_subscription WHERE account_id = ${account_id}`;
+        const who = access.relationship === 'self' && access.role === 'owner' ? '' : ` (${access.displayName})`;
+        for (const d of due)
+          for (const s of subs)
+            if (await push(s, { title: `Pensez au renouvellement${who}`, body: `${d.name} : ${d.text}. Pensez à l’ordonnance ou à la pharmacie.`, url: `/medicaments/${d.id}`, tag: `renouvellement-${d.id}` })) sent++;
+      }
+    }
+    await sql`DELETE FROM medication_renewal_notified WHERE sent_at < ${addDaysUtc(at, -400)}`;
+    return sent;
+  }
+
+  return { vapidPublicKey: () => vapid.publicKey, subscribe, unsubscribe, devices, removeDevice, prefs, setPrefs, sendTest, runDue, runCarePlans, runRenewals };
 }
 
 const addDaysUtc = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);

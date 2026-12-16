@@ -1377,3 +1377,41 @@ export async function saveNutritionGoalsAction(_: FormState, fd: FormData): Prom
   revalidatePath('/nutrition');
   return { ok: true, attempt: crypto.randomUUID(), message: 'Objectifs enregistrés.', values };
 }
+
+
+// ───────────────────────── Médicaments : stock et effets indésirables ─────────────────────────
+export async function setStockAction(_: FormState, fd: FormData): Promise<FormState> {
+  const ctx = await appContext();
+  const values = { units: str(fd, 'units'), alertDays: str(fd, 'alertDays') };
+  if (ctx.active.kind !== 'real') return { errors: { form: 'Le profil de démonstration est en lecture seule.' }, values };
+  const id = str(fd, 'id');
+  const r = await medications().setStock(ctx.user, ctx.active.access.profileId, id, values.units, values.alertDays);
+  if (!r.ok) return { attempt: crypto.randomUUID(), errors: { form: r.error }, values };
+  revalidatePath(`/medicaments/${id}`);
+  revalidatePath('/medicaments');
+  return { ok: true, attempt: crypto.randomUUID(), message: values.units ? 'Stock enregistré.' : 'Suivi du stock arrêté.', values };
+}
+
+export async function addEffectAction(_: FormState, fd: FormData): Promise<FormState> {
+  const ctx = await appContext();
+  const values = { medicationId: str(fd, 'medicationId'), occurredOn: str(fd, 'occurredOn'), description: str(fd, 'description'), severity: str(fd, 'severity') };
+  if (ctx.active.kind !== 'real') return { errors: { form: 'Le profil de démonstration est en lecture seule.' }, values };
+  let r;
+  try {
+    r = await medications().addEffect(ctx.user, ctx.active.access.profileId, { ...values, medicationId: values.medicationId || null });
+  } catch (e) {
+    if (e instanceof ForbiddenError) return { attempt: crypto.randomUUID(), errors: { form: e.message }, values };
+    throw e;
+  }
+  if (!r.ok) return { attempt: crypto.randomUUID(), fieldErrors: r.errors, errors: { form: 'Vérifiez les champs signalés.' }, values };
+  if (values.medicationId) revalidatePath(`/medicaments/${values.medicationId}`);
+  revalidatePath('/medicaments');
+  return { ok: true, attempt: crypto.randomUUID(), message: 'Effet indésirable noté. Parlez-en à votre médecin ou à votre pharmacien.', values: { occurredOn: values.occurredOn } };
+}
+
+export async function removeEffectAction(fd: FormData): Promise<void> {
+  const ctx = await appContext();
+  const med = str(fd, 'medicationId');
+  if (ctx.active.kind === 'real') await medications().removeEffect(ctx.user, ctx.active.access.profileId, str(fd, 'id'));
+  redirect(med ? `/medicaments/${med}#effets` : '/medicaments');
+}
