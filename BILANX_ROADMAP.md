@@ -1,7 +1,7 @@
 # BILANX — Feuille de route de l'évolution
 
 > Document de suivi de la mission « Évolution complète de BILANX ». Mis à jour à la fin de chaque phase.
-> Dernière mise à jour : 16 décembre 2026 — **Phase 2 validée et envoyée sur `main` ; prochaine étape : phase 3 (après votre feu vert).**
+> Dernière mise à jour : 16 décembre 2026 — **Phase 3 (indicateurs de santé) terminée, en attente de validation.**
 
 ## 0. État d'avancement
 
@@ -9,7 +9,7 @@
 |---|---|---|
 | 1 | Audit, inventaire, sauvegarde, protection de l'accueil, plan | ✅ terminée, validée |
 | 2 | Architecture et navigation (menu par catégories, garde de l'accueil, modèle « mesures ») | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
-| 3 | Indicateurs de santé (tension, fréquence cardiaque, IMC, tour de taille, SpO2, température…) | à faire |
+| 3 | Indicateurs de santé (tension, fréquence cardiaque, IMC, tour de taille, SpO2, température…) | ✅ terminée — **en attente de validation** (branche de travail, non déployée) |
 | 4 | Traitements et suivi quotidien (stock, renouvellement, effets indésirables, sommeil, nutrition, hydratation, journal) | à faire |
 | 5 | Dossier médical et analyses (recherche, étiquettes, doublons, nouvelles catégories) | à faire |
 | 6 | Agenda et prévention (suivis réguliers → espace Prévention, vaccinations, dépistages) | à faire |
@@ -264,6 +264,32 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 ---
 
 ## 9. Journal des phases
+
+### Phase 3 — Indicateurs de santé (16/12/2026)
+Commit `d775268` sur la branche de travail (pas encore sur `main`).
+
+| Élément | Résultat |
+|---|---|
+| Page « Indicateurs de santé » (`/indicateurs`) | ✅ 10 indicateurs (tension, FC, FC au repos, SpO2, température, fréquence respiratoire, tour de taille, taille, masse grasse, masse musculaire) : dernière valeur et date ; liens vers Glycémie, HbA1c, Poids ; IMC calculé |
+| Détail par indicateur (`/indicateurs/[type]`) | ✅ périodes 7 j, 30 j, 3 mois, 6 mois, 1 an, tout ; moyenne, médiane, minimum, maximum, nombre ; comparaison avec la période précédente (valeur et %) ; courbe (deux pour la tension) ; historique avec source ; suppression |
+| Poids | ✅ mêmes statistiques de période + IMC si la taille est connue |
+| Glycémie, HbA1c | inchangées : TIR/TAR/TBR, GMI, couverture, variabilité déjà présents ; regroupées dans la catégorie du menu |
+| Statistiques communes | ✅ `packages/domain/src/stats.ts` (testé) : une série vide n'est jamais comptée comme zéro |
+| Menu | ✅ « Tous les indicateurs » en tête de « Indicateurs de santé » |
+
+**Fichiers** : pages `indicateurs/page.tsx` et `indicateurs/[type]/page.tsx` (nouvelles), composants `vital-form.tsx`,
+`stats-summary.tsx` (nouveaux), `lib/vital-meta.ts` (nouveau), `poids/page.tsx`, `actions.ts`, `auth.ts`,
+`context.ts`, `navigation.ts`, `documents-icons.tsx` (4 icônes ajoutées). **Aucun fichier de l'accueil.**
+**Migrations** : aucune (table créée en phase 2).
+**Tests** : bout en bout **26/26 scénarios, 294 étapes** (nouveau scénario `indicateurs`, pages ajoutées à l'audit
+d'accessibilité) ; unitaires verts.
+
+**Décisions** : saisie à la date et à l'heure de Paris ; une mesure par type, instant et source (une resaisie au même
+instant remplace) ; couleurs neutres pour les évolutions (aucun jugement « bien / mal »).
+
+**Reporté (dépend des sources de données)** : distance, calories estimées, temps d'activité et records de l'activité
+physique — l'iPhone ne les envoie pas encore ; à traiter avec l'extension du Raccourci (phase 8). Graphiques de la
+glycémie et de l'activité : périodes déjà adaptées, harmonisation visuelle complète en phase 9.
 
 ### Phase 2 — Architecture et navigation (16/12/2026)
 Commits distincts sur la branche de travail : `2594418` (garde de l'accueil), `e4fb0d5` (menu), `f607e1a` (indicateurs),
