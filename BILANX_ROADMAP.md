@@ -273,7 +273,7 @@ En attente de validation.
 | Accueil | ✅ identique : garde automatique verte (empreintes, structure, styles) ; aucun des 6 fichiers de l'accueil modifié depuis le 17/11/2026, donc depuis le début de la mission |
 | Typage | ✅ 9 paquets sans erreur |
 | Tests unitaires | ✅ tous verts (domaine, comptes, profils, données, documents, rapports, RGPD), dont la RLS testée sur une vraie base avec le rôle de l'application |
-| Tests de bout en bout | ✅ suite complète (voir ci-dessous), dont l'accessibilité (axe) de toutes les pages ajoutées et le téléphone 390 px |
+| Tests de bout en bout | ✅ suite complète : 32 scénarios / 355 étapes, dont l'accessibilité (axe) de toutes les pages ajoutées et le téléphone 390 px |
 | Dépendances | ✅ `npm audit` : 0 vulnérabilité connue ; mises à jour mineures disponibles (Next 16.5, nodemailer, SimpleWebAuthn, pdf.js…) non appliquées : à faire dans une session dédiée, avec la suite complète |
 | Isolement des données | ✅ RLS forcée sur les 37 tables de données de santé ; tables sans RLS = comptes, sessions, MFA, jetons (hachés), file de notifications : accès uniquement par le serveur ; l'application se connecte avec le rôle `bilanx_app` (sans contournement de la RLS, décision 0007) |
 | Routes `/api` | ✅ 13 routes passées en revue : session + MFA, jeton haché (agenda, partage, Raccourci) ou contrôle de santé sans donnée ; import LibreView refusé depuis une autre origine |
