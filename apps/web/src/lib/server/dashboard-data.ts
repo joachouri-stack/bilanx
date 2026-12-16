@@ -27,7 +27,7 @@ import {
 import type { AppointmentRow, DoseOfDay, VitalRow } from '@bilanx/records';
 import { DEMO_NEXT_APPOINTMENT, DEMO_TIMEZONE, demoDay, demoToday } from '@/lib/demo-data';
 import { DOC_SHORTCUTS } from '@/lib/document-categories';
-import { appointments, carePlans, documents, glucose, journal, profiles, vitals } from './auth';
+import { appointments, carePlans, documents, glucose, journal, vitals } from './auth';
 import { moduleAllowed, type AppContext } from './context';
 import { isNumericLab, labResults, sensorRange, type LabRow, type NumericLabRow } from './data';
 import { insulinDoses, insulinProducts } from './insulin-data';
@@ -188,13 +188,6 @@ export interface GymSummary {
   visits: string[];
 }
 
-export interface FirstStep {
-  key: 'glucose' | 'hba1c' | 'prescription' | 'appointment';
-  label: string;
-  href: string;
-  done: boolean;
-}
-
 /** Carte « Documents » : nombre de documents par raccourci (clés de `DOC_SHORTCUTS`), et total. */
 export interface DashboardDocs {
   counts: Record<string, number>;
@@ -231,7 +224,6 @@ export interface DashboardData {
   gym: GymSummary | null;
   weight: WeightSummary | null;
   docs: DashboardDocs | null;
-  firstSteps: FirstStep[];
 }
 
 /** Heure de Paris à la française : « 10 h 30 ». */
@@ -390,16 +382,6 @@ async function momentCapillary(ctx: AppContext, start: LocalDate, today: LocalDa
   return [...rows].sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
-async function hasAnyGlucose(ctx: AppContext): Promise<boolean> {
-  if (ctx.active.kind !== 'real') return true;
-  const pid = ctx.active.access.profileId;
-  const [row] = await profiles().withProfileData(ctx.user, pid, 'glucose', 'read', (tx) =>
-    tx<{ found: boolean }[]>`
-      SELECT EXISTS (SELECT 1 FROM glucose_reading WHERE profile_id = ${pid} AND kind IN ('sensor', 'capillary')) AS found`,
-  );
-  return !!row?.found;
-}
-
 export async function dashboardData(ctx: AppContext, now = new Date()): Promise<DashboardData> {
   const isDemo = ctx.active.kind === 'demo';
   const real = ctx.active.kind === 'real' ? ctx.active.access : null;
@@ -413,7 +395,7 @@ export async function dashboardData(ctx: AppContext, now = new Date()): Promise<
   const showDocs = !!real && moduleAllowed(ctx.active, 'documents');
   const showVitals = !!real && moduleAllowed(ctx.active, 'vitals');
 
-  const [cap, sensor, labs, medsNow, medsToday, products, doses, steps, goal, appts, plans, docs, anyGlucose, gymDays, weights, vitalsLatest] = await Promise.all([
+  const [cap, sensor, labs, medsNow, medsToday, products, doses, steps, goal, appts, plans, docs, gymDays, weights, vitalsLatest] = await Promise.all([
     showGlucose ? capillaryReadings(ctx, today, now) : Promise.resolve([] as Reading[]),
     showGlucose ? sensorSummary(ctx, today, now) : Promise.resolve(null),
     showLab ? labResults(ctx) : Promise.resolve([] as LabRow[]),
@@ -426,7 +408,6 @@ export async function dashboardData(ctx: AppContext, now = new Date()): Promise<
     real && showAppointments ? appointments().list(ctx.user, real.profileId) : Promise.resolve(null),
     real && showAppointments ? carePlans().list(ctx.user, real.profileId) : Promise.resolve([]),
     showDocs && real ? documents().list(ctx.user, real.profileId) : Promise.resolve(null),
-    showGlucose ? hasAnyGlucose(ctx) : Promise.resolve(false),
     showActivity ? gymHistory(ctx, today, now) : Promise.resolve(null),
     showActivity ? weightRange(ctx, addDays(today, -200), today, today) : Promise.resolve(null),
     showVitals && real ? vitals().latest(ctx.user, real.profileId) : Promise.resolve(null),
@@ -552,17 +533,6 @@ export async function dashboardData(ctx: AppContext, now = new Date()): Promise<
     };
   }
 
-  const firstSteps: FirstStep[] = [];
-  if (real) {
-    const w = (m: Parameters<typeof moduleAllowed>[1]) => moduleAllowed(ctx.active, m, 'write');
-    if (w('glucose')) firstSteps.push({ key: 'glucose', label: 'Saisir une glycémie', href: '/glycemie#ajouter-glycemie', done: anyGlucose });
-    if (w('lab')) firstSteps.push({ key: 'hba1c', label: 'Ajouter une HbA1c', href: '/analyses/ajouter?analyse=hba1c', done: hba1c.length > 0 });
-    if (w('documents') && docs)
-      firstSteps.push({ key: 'prescription', label: 'Ajouter une ordonnance', href: '/ordonnances#ajouter', done: docs.some((d) => d.kind === 'prescription') });
-    if (w('appointments') && appts)
-      firstSteps.push({ key: 'appointment', label: 'Ajouter un rendez-vous', href: '/rendez-vous#nouveau-rendez-vous', done: appts.upcoming.length + appts.past.length > 0 });
-  }
-
   const lastW = weights?.at(-1) ?? null;
   const weightSummary: WeightSummary | null = weights
     ? {
@@ -592,7 +562,6 @@ export async function dashboardData(ctx: AppContext, now = new Date()): Promise<
     gym: gymSummary,
     weight: weightSummary,
     docs: docs ? { counts: Object.fromEntries(DOC_SHORTCUTS.map((s) => [s.key, docs.filter(s.match).length])), total: docs.length } : null,
-    firstSteps: firstSteps.some((s) => !s.done) ? firstSteps : [],
   };
 }
 

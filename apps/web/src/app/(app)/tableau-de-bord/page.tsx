@@ -12,7 +12,6 @@ import {
   type HeroItem,
   AppointmentCard,
   DocumentsCard,
-  FirstStepsCard,
   GlucoseCard,
   GymCard,
   Hba1cCard,
@@ -201,8 +200,6 @@ export default async function DashboardPage() {
           ))}
         </nav>
       )}
-
-      {data.firstSteps.length > 0 && <FirstStepsCard steps={data.firstSteps} />}
 
       {/* Une colonne sur téléphone (ordre de lecture = ordre d'importance) ; deux colonnes sans trou au-delà. */}
       <div className="lg:columns-2 lg:gap-4 [&>*]:mb-4 [&>*]:break-inside-avoid">

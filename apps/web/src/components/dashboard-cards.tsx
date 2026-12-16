@@ -20,7 +20,7 @@ import { GLUCOSE_CONTEXTS } from '@bilanx/domain';
 import { DEMO_TIMEZONE } from '@/lib/demo-data';
 import { DOC_SHORTCUTS, type DocShortcut } from '@/lib/document-categories';
 import { DocIcon } from '@/components/documents-icons';
-import type { DashboardDocs, FirstStep, GymSummary, Hba1cPoint, AppointmentsSummary, MeterSummary, SensorSummary, StepsSummary, TodaySummary } from '@/lib/server/dashboard-data';
+import type { DashboardDocs, GymSummary, Hba1cPoint, AppointmentsSummary, MeterSummary, SensorSummary, StepsSummary, TodaySummary } from '@/lib/server/dashboard-data';
 import { toggleGymAction } from '@/lib/server/actions';
 import { GymSubmit } from '@/components/gym-forms';
 import { GYM_WEEKDAYS_SHORT, gymDayLong, gymMonthName, gymPlural, gymRemainingLabel, gymWeekSentence } from '@/components/gym-shared';
@@ -99,39 +99,6 @@ function CompactEmpty({ text, action }: { text: string; action?: { href: string;
 }
 
 const sectionTitle = 'flex items-center gap-2 text-sm font-semibold text-ink-2';
-
-/* ------------------------------------------------------------------ Premiers pas */
-
-export function FirstStepsCard({ steps }: { steps: FirstStep[] }) {
-  const done = steps.filter((s) => s.done).length;
-  return (
-    <Card className="mb-4" accent="petrol">
-      <CardHeader title="Premiers pas" tag={`${done} sur ${steps.length}`} tagTone="petrol" icon="check" iconTone="petrol" />
-      <Meta className="-mt-2 mb-2">Quelques étapes pour bien démarrer. Elles se cochent toutes seules.</Meta>
-      <ol className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-        {steps.map((s) =>
-          s.done ? (
-            <li key={s.key} className="flex min-h-11 items-center gap-3 px-2 text-ink-3">
-              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-sage text-on-accent">
-                <Icon name="check" className="size-4" />
-              </span>
-              <span className="line-through">{s.label}</span>
-              <span className="sr-only"> : fait</span>
-            </li>
-          ) : (
-            <li key={s.key}>
-              <Link href={s.href} className="flex min-h-11 items-center gap-3 rounded-lg px-2 font-medium text-petrol hover:bg-petrol-2">
-                <span className="size-7 shrink-0 rounded-full border-2 border-line" aria-hidden />
-                <span className="flex-1">{s.label}</span>
-                <Icon name="chevronRight" className="size-5" />
-              </Link>
-            </li>
-          ),
-        )}
-      </ol>
-    </Card>
-  );
-}
 
 /* ------------------------------------------------------------------ Glycémie */
 
