@@ -265,6 +265,16 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 
 ## 9. Journal des phases
 
+### Accueil : 6 carrés et « À surveiller » (16/12/2026)
+Demande (après maquettes) : 6 carrés en haut, cartes Glycémie et Pas conservées, résultats d'analyse hors références
+affichés et mis à jour à chaque analyse, carte « Premiers pas » retirée. Commits `1a8abbf`, `aac5baa`. Modification de
+l'accueil autorisée explicitement ; référence de la garde régénérée (`E2E_ACCUEIL_MAJ=1`). Validé et envoyé sur `main` le 16/12/2026.
+- Bandeau : Glycémie, Moy. 7 j, Dans la cible (capteur), Poids, Tension (dernière mesure, mmHg), Traitement (prises du
+  jour) ; un carré seulement s'il y a une donnée (jamais de zéro) ; le prochain rendez-vous complète s'il reste de la place.
+- « À surveiller » (derniers résultats hors valeurs de référence du laboratoire, sans interprétation) placé sous Glycémie.
+- Nouveau scénario `accueil-carres` (6 étapes). Bout en bout : 34/34 scénarios (un échec de lenteur passager sur
+  « indicateurs », vert en relance) ; unitaires 398/398.
+
 ### Audit des boutons et de la navigation (16/12/2026)
 Demande : « les boutons ont du mal à se recharger d'un menu à un autre ». Commit `60d7e48`. Validé et envoyé sur `main` le 16/12/2026.
 
