@@ -1,7 +1,7 @@
 # BILANX — Feuille de route de l'évolution
 
 > Document de suivi de la mission « Évolution complète de BILANX ». Mis à jour à la fin de chaque phase.
-> Dernière mise à jour : 16 décembre 2026 — **Phase 3 (indicateurs de santé) terminée, en attente de validation.**
+> Dernière mise à jour : 16 décembre 2026 — **Phase 3 validée et envoyée sur `main` ; prochaine étape : phase 4 (après votre feu vert).**
 
 ## 0. État d'avancement
 
@@ -9,7 +9,7 @@
 |---|---|---|
 | 1 | Audit, inventaire, sauvegarde, protection de l'accueil, plan | ✅ terminée, validée |
 | 2 | Architecture et navigation (menu par catégories, garde de l'accueil, modèle « mesures ») | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
-| 3 | Indicateurs de santé (tension, fréquence cardiaque, IMC, tour de taille, SpO2, température…) | ✅ terminée — **en attente de validation** (branche de travail, non déployée) |
+| 3 | Indicateurs de santé (tension, fréquence cardiaque, IMC, tour de taille, SpO2, température…) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 4 | Traitements et suivi quotidien (stock, renouvellement, effets indésirables, sommeil, nutrition, hydratation, journal) | à faire |
 | 5 | Dossier médical et analyses (recherche, étiquettes, doublons, nouvelles catégories) | à faire |
 | 6 | Agenda et prévention (suivis réguliers → espace Prévention, vaccinations, dépistages) | à faire |
@@ -266,7 +266,7 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 ## 9. Journal des phases
 
 ### Phase 3 — Indicateurs de santé (16/12/2026)
-Commit `d775268` sur la branche de travail (pas encore sur `main`).
+Commit `d775268`, validé et envoyé sur `main` le 16/12/2026.
 
 | Élément | Résultat |
 |---|---|
