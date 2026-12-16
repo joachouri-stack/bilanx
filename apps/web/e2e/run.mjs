@@ -26,7 +26,7 @@ const BASE = `http://localhost:${PORT}`;
 const ALL = [
   'comptes', 'famille', 'analyses', 'documents', 'dossier-medical', 'insuline', 'journal', 'rendez-vous', 'contacts', 'rapports', 'rgpd', 'activite',
   'medicaments', 'compte-securite', 'telephone-2fa', 'cles-acces', 'partage', 'ordonnances', 'rappels', 'unites', 'glycemie',
-  'salle-de-sport', 'accessibilite', 'application-installable', 'poids', 'accueil', 'indicateurs', 'suivi-quotidien', 'prevention', 'comprendre', 'sources',
+  'salle-de-sport', 'accessibilite', 'application-installable', 'poids', 'accueil', 'indicateurs', 'suivi-quotidien', 'prevention', 'comprendre', 'sources', 'performance',
 ];
 const wanted = process.argv.slice(2).filter((a) => !a.startsWith('-'));
 const unknown = wanted.filter((w) => !ALL.includes(w));

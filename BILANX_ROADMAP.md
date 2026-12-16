@@ -15,7 +15,7 @@
 | 6 | Agenda et prévention (suivis réguliers → espace Prévention, vaccinations, dépistages) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 7 | Intelligence artificielle (locale d'abord ; externe seulement après décision HDS/consentement) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 8 | Rapports et intégrations (périodes, CSV, sources, synchronisations) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
-| 9 | Audit final (tests, sécurité, performance, accueil identique) | à faire |
+| 9 | Audit final (tests, sécurité, performance, accueil identique) | ✅ terminée, en attente de validation |
 
 Aucune modification fonctionnelle n'a été faite pendant la phase 1. Phase 2 : validée et envoyée sur `main` le 16/12/2026 (commit `179ed7c`).
 
@@ -264,6 +264,35 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 ---
 
 ## 9. Journal des phases
+
+### Phase 9 — Audit final (16/12/2026)
+En attente de validation.
+
+| Contrôle | Résultat |
+|---|---|
+| Accueil | ✅ identique : garde automatique verte (empreintes, structure, styles) ; aucun des 6 fichiers de l'accueil modifié depuis le 17/11/2026, donc depuis le début de la mission |
+| Typage | ✅ 9 paquets sans erreur |
+| Tests unitaires | ✅ tous verts (domaine, comptes, profils, données, documents, rapports, RGPD), dont la RLS testée sur une vraie base avec le rôle de l'application |
+| Tests de bout en bout | ✅ suite complète (voir ci-dessous), dont l'accessibilité (axe) de toutes les pages ajoutées et le téléphone 390 px |
+| Dépendances | ✅ `npm audit` : 0 vulnérabilité connue ; mises à jour mineures disponibles (Next 16.5, nodemailer, SimpleWebAuthn, pdf.js…) non appliquées : à faire dans une session dédiée, avec la suite complète |
+| Isolement des données | ✅ RLS forcée sur les 37 tables de données de santé ; tables sans RLS = comptes, sessions, MFA, jetons (hachés), file de notifications : accès uniquement par le serveur ; l'application se connecte avec le rôle `bilanx_app` (sans contournement de la RLS, décision 0007) |
+| Routes `/api` | ✅ 13 routes passées en revue : session + MFA, jeton haché (agenda, partage, Raccourci) ou contrôle de santé sans donnée ; import LibreView refusé depuis une autre origine |
+| En-têtes | ✅ CSP avec nonce, HSTS, `nosniff`, `no-referrer`, `X-Frame-Options`, `Permissions-Policy` |
+| Secrets | ✅ aucun secret dans le dépôt (seulement `.env.example`, valeurs de développement) |
+| Performance (un an de données : 35 000 mesures du capteur, pas, ressenti, sommeil) | ✅ pages en 0,1 à 1,9 s sur la machine de test (accueil 1,5 s, glycémie 90 jours 1,9 s, croisements 6 mois 0,4 s) ; rapport PDF ou CSV d'un an ≈ 3,4 s ; nouveau scénario `performance` (alerte au-delà de 4 s) |
+
+**Problème corrigé** : la page de connexion acceptait `?suite=/\autre-site` (lu par les navigateurs comme une autre
+adresse) et pouvait donc renvoyer vers un autre site après connexion. Une seule vérification commune
+(`isSafeInternalPath`) sert maintenant aux trois endroits ; scénario de bout en bout ajouté.
+
+**Décisions qui vous restent** (rien n'a été fait sans votre accord) :
+1. **IA générative externe** (résumés rédigés, questions libres) : seulement après choix d'un fournisseur hébergé en
+   conformité HDS, contrat, durée de conservation et consentement explicite ; aujourd'hui tout est calculé localement.
+2. **Withings** : compte développeur et accord sur l'échange de données (voir l'étude de la phase 8).
+3. **Mises à jour des dépendances** mineures (session dédiée).
+4. **Hébergement** : vérifier que le serveur Coolify est hébergé chez un hébergeur certifié HDS si BILANX sert à
+   d'autres personnes que votre famille.
+5. **LibreView** : faire un premier import réel et contrôler l'aperçu.
 
 ### Phase 8 — Rapports et intégrations (16/12/2026)
 Commit `0463525`. Validée et envoyée sur `main` le 16/12/2026.

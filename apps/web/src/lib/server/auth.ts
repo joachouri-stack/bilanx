@@ -268,9 +268,14 @@ export function totpQrSvg(uri: string): Promise<string> {
 
 const NEXT_COOKIE = 'bilanx_suite';
 
+/** Chemin interne sûr pour une redirection : « /… » mais jamais « // », « /\\ » ni caractère de contrôle (redirection vers un autre site). */
+export function isSafeInternalPath(path: string | null | undefined): path is string {
+  return !!path && path.startsWith('/') && !path.startsWith('//') && !path.includes('\\') && !/[\u0000-\u001f\u007f]/.test(path);
+}
+
 /** Mémorise une page interne à rouvrir après la connexion (ex. lien d'invitation). */
 export async function rememberNext(path: string | null | undefined): Promise<void> {
-  if (!path || !path.startsWith('/') || path.startsWith('//') || path.includes('\\')) return;
+  if (!isSafeInternalPath(path)) return;
   (await cookies()).set(NEXT_COOKIE, path, { httpOnly: true, secure: COOKIE_SECURE, sameSite: 'lax', path: '/', maxAge: 15 * 60 });
 }
 
@@ -278,5 +283,5 @@ export async function takeNext(fallback = '/tableau-de-bord'): Promise<string> {
   const jar = await cookies();
   const v = jar.get(NEXT_COOKIE)?.value;
   if (v) jar.delete(NEXT_COOKIE);
-  return v && v.startsWith('/') && !v.startsWith('//') ? v : fallback;
+  return isSafeInternalPath(v) ? v : fallback;
 }
