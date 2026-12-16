@@ -265,6 +265,34 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 
 ## 9. Journal des phases
 
+### Audit des boutons et de la navigation (16/12/2026)
+Demande : « les boutons ont du mal à se recharger d'un menu à un autre ». En attente de validation.
+
+**Audit automatique** (nouveau scénario `navigation`, téléphone iPhone en mode sombre et ordinateur, 30 jours de données) :
+
+| Contrôle | Résultat |
+|---|---|
+| 27 entrées du menu (feuille « Menu » du téléphone, menu latéral de l'ordinateur) | ✅ toutes mènent à la bonne page, le menu se referme, le lien actif est mis en évidence |
+| Onglets du bas (Accueil, Glycémie, Documents) depuis 4 rubriques | ✅ |
+| Bouton ＋ et ses 8 ajouts, puis retour à l'Accueil | ✅ |
+| Liens de l'accueil (cartes, documents, raccourcis) puis retour par l'onglet ou le bouton Retour | ✅ (les raccourcis « Glycémie, Pas du jour… » sont masqués sur téléphone : le bouton ＋ les remplace) |
+| Deux appuis rapides de suite, Retour / Suivant | ✅ le dernier appui l'emporte |
+| 26 pages : 133 liens vérifiés (aucune page introuvable), boutons repliables et boutons à choix | ✅ tous s'ouvrent/se ferment ou changent d'état ; tous ont un nom lisible par VoiceOver |
+| Erreurs JavaScript pendant tout l'audit | ✅ aucune |
+| Temps de chargement (machine de test) | 0,1 à 1 s par page |
+
+**Cause trouvée** : aucun bouton n'est cassé, mais entre l'appui et l'arrivée de la page suivante **rien ne bougeait à
+l'écran**. Sur le téléphone, avec le réseau et le serveur, cette attente peut dépasser une seconde : on a l'impression que
+le bouton n'a pas réagi et on appuie à nouveau.
+
+**Correction** (menu uniquement, aucun fichier de l'accueil modifié, garde de l'accueil verte) :
+- barre de chargement fine en haut de l'écran dès l'appui sur n'importe quel lien interne (menu, onglets, cartes de
+  l'accueil, boutons des pages), qui disparaît quand la page est affichée ; annoncée à VoiceOver (« Chargement de la
+  page… ») ; fixe si l'animation est désactivée sur le téléphone ;
+- petit indicateur tournant sur l'onglet du bas ou l'entrée du menu latéral touchée.
+
+Testé avec un réseau ralenti (1,5 s par page) : le retour visuel apparaît en moins de 0,3 s.
+
 ### Phase 9 — Audit final (16/12/2026)
 Commit `57e4435`. Validée et envoyée sur `main` le 16/12/2026. **Mission d'évolution terminée (phases 1 à 9).**
 

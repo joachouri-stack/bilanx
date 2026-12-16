@@ -1,11 +1,12 @@
 'use client';
 
-import Link from 'next/link';
+import Link, { useLinkStatus } from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { MOBILE_TABS, NAV, NAV_SECTIONS, QUICK_ADD, type NavItem } from '@/lib/navigation';
 import { signOutAction, switchProfileAction } from '@/lib/server/actions';
 import { Icon } from './icon';
+import { LinkPending, NavProgress } from './nav-progress';
 import { Sheet } from './sheet';
 import { QuickAddContent } from './quick-add';
 import { UploadForm } from './document-forms';
@@ -84,6 +85,7 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh">
+      <NavProgress />
       {/* Premier élément au clavier : évite de parcourir tout le menu à chaque page (WCAG 2.4.1). */}
       <a
         href="#contenu"
@@ -598,6 +600,7 @@ function NavLink({ item, active, onNavigate, large }: { item: NavItem; active: b
     >
       <Icon name={item.icon} className="size-5 shrink-0" />
       <span className="flex-1">{item.label}</span>
+      <LinkPending />
       {item.status === 'planned' && <span className="text-[10px] font-normal text-ink-3">bientôt</span>}
     </Link>
   );
@@ -610,8 +613,20 @@ function TabLink({ item, active }: { item: NavItem; active: boolean }) {
       aria-current={active ? 'page' : undefined}
       className={`flex flex-col items-center justify-center gap-0.5 ${active ? 'font-semibold text-petrol' : ''}`}
     >
-      <Icon name={item.icon} className="size-6" strokeWidth={active ? 2 : 1.7} />
+      <TabIcon item={item} active={active} />
       {item.short}
     </Link>
+  );
+}
+
+/** Icône d'onglet ; remplacée par un indicateur de chargement juste après l'appui. */
+function TabIcon({ item, active }: { item: NavItem; active: boolean }) {
+  const { pending } = useLinkStatus();
+  return pending ? (
+    <span aria-hidden className="grid size-6 place-items-center">
+      <span className="size-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+    </span>
+  ) : (
+    <Icon name={item.icon} className="size-6" strokeWidth={active ? 2 : 1.7} />
   );
 }
