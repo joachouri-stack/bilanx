@@ -11,7 +11,7 @@
 | 2 | Architecture et navigation (menu par catégories, garde de l'accueil, modèle « mesures ») | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 3 | Indicateurs de santé (tension, fréquence cardiaque, IMC, tour de taille, SpO2, température…) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 4 | Traitements et suivi quotidien (stock, renouvellement, effets indésirables, sommeil, nutrition, hydratation, journal) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
-| 5 | Dossier médical et analyses (recherche, étiquettes, doublons, nouvelles catégories) | ✅ terminée sur la branche de travail, en attente de validation |
+| 5 | Dossier médical et analyses (recherche, étiquettes, doublons, nouvelles catégories) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 6 | Agenda et prévention (suivis réguliers → espace Prévention, vaccinations, dépistages) | à faire |
 | 7 | Intelligence artificielle (locale d'abord ; externe seulement après décision HDS/consentement) | à faire |
 | 8 | Rapports et intégrations (périodes, CSV, sources, synchronisations) | à faire |
@@ -265,7 +265,7 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 ## 9. Journal des phases
 
 ### Phase 5 — Dossier médical et analyses (16/12/2026)
-Commit sur la branche de travail (en attente de validation).
+Commit `666d1cf`. Validée et envoyée sur `main` le 16/12/2026. Tests : 28 scénarios / 318 étapes.
 
 | Élément | Résultat |
 |---|---|
