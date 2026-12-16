@@ -18,6 +18,14 @@ export interface JournalRow {
   carbsG: number | null;
   intensity: number | null;
   comment: string | null;
+  score: number | null;
+  bodyLocation: string | null;
+  awakenings: number | null;
+  volumeMl: number | null;
+  kcal: number | null;
+  proteinG: number | null;
+  fatG: number | null;
+  fibreG: number | null;
 }
 
 export function createJournalService(cfg: JournalServiceConfig) {
@@ -31,8 +39,10 @@ export function createJournalService(cfg: JournalServiceConfig) {
     const e = v.value;
     return P.withProfileData(actor, profileId, 'journal', 'write', async (tx) => {
       const [row] = await tx<{ id: string }[]>`
-        INSERT INTO journal_entry (profile_id, kind, meal_kind, occurred_at, ended_at, description, quantities, carbs_g, intensity, comment, created_by, created_at)
+        INSERT INTO journal_entry (profile_id, kind, meal_kind, occurred_at, ended_at, description, quantities, carbs_g, intensity, comment,
+                                   score, body_location, awakenings, volume_ml, kcal, protein_g, fat_g, fibre_g, created_by, created_at)
         VALUES (${profileId}, ${e.kind}, ${e.mealKind}, ${e.at}, ${e.endedAt}, ${e.description}, ${e.quantities}, ${e.carbsG}, ${e.intensity}, ${e.comment},
+                ${e.score}, ${e.bodyLocation}, ${e.awakenings}, ${e.volumeMl}, ${e.kcal}, ${e.proteinG}, ${e.fatG}, ${e.fibreG},
                 ${actor.accountId}, ${now()})
         RETURNING id`;
       return { ok: true as const, id: row!.id };
@@ -41,8 +51,13 @@ export function createJournalService(cfg: JournalServiceConfig) {
 
   async function list(actor: Actor, profileId: string, from: Date, to: Date): Promise<JournalRow[]> {
     const rows = await P.withProfileData(actor, profileId, 'journal', 'read', (tx) =>
-      tx<{ id: string; kind: JournalKind; meal_kind: MealKind | null; occurred_at: Date; ended_at: Date | null; description: string | null; quantities: string | null; carbs_g: string | null; intensity: number | null; comment: string | null }[]>`
-        SELECT id, kind, meal_kind, occurred_at, ended_at, description, quantities, carbs_g, intensity, comment
+      tx<{
+        id: string; kind: JournalKind; meal_kind: MealKind | null; occurred_at: Date; ended_at: Date | null; description: string | null; quantities: string | null;
+        carbs_g: string | null; intensity: number | null; comment: string | null; score: number | null; body_location: string | null; awakenings: number | null;
+        volume_ml: number | null; kcal: number | null; protein_g: string | null; fat_g: string | null; fibre_g: string | null;
+      }[]>`
+        SELECT id, kind, meal_kind, occurred_at, ended_at, description, quantities, carbs_g, intensity, comment,
+               score, body_location, awakenings, volume_ml, kcal, protein_g, fat_g, fibre_g
         FROM journal_entry
         WHERE profile_id = ${profileId} AND deleted_at IS NULL AND occurred_at >= ${from} AND occurred_at < ${to}
         ORDER BY occurred_at`,
@@ -58,6 +73,14 @@ export function createJournalService(cfg: JournalServiceConfig) {
       carbsG: r.carbs_g === null ? null : Number(r.carbs_g),
       intensity: r.intensity,
       comment: r.comment,
+      score: r.score,
+      bodyLocation: r.body_location,
+      awakenings: r.awakenings,
+      volumeMl: r.volume_ml,
+      kcal: r.kcal,
+      proteinG: r.protein_g === null ? null : Number(r.protein_g),
+      fatG: r.fat_g === null ? null : Number(r.fat_g),
+      fibreG: r.fibre_g === null ? null : Number(r.fibre_g),
     }));
   }
 

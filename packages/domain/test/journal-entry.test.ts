@@ -34,7 +34,35 @@ describe('journal : événements', () => {
   });
   it('n’accepte ni glucides hors repas ni intensité hors échelle', () => {
     expect(validateJournalEntry({ kind: 'stress', date: '2026-11-04', time: '10:00', description: 'Réunion', carbs: '20' }, NOW, TZ).ok).toBe(false);
-    expect(validateJournalEntry({ kind: 'stress', date: '2026-11-04', time: '10:00', description: 'Réunion', intensity: '7' }, NOW, TZ).ok).toBe(false);
+    expect(validateJournalEntry({ kind: 'activity', date: '2026-11-04', time: '10:00', description: 'Marche', intensity: '7' }, NOW, TZ).ok).toBe(false);
+    // Le stress se note désormais de 0 à 10.
+    expect(validateJournalEntry({ kind: 'stress', date: '2026-11-04', time: '10:00', description: 'Réunion', score: '11' }, NOW, TZ).ok).toBe(false);
+  });
+  it('journal de santé : échelles 0–10, douleur localisée, sans texte obligatoire', () => {
+    const pain = validateJournalEntry({ kind: 'pain', date: '2026-11-04', time: '10:00', score: '6', bodyLocation: 'Bas du dos' }, NOW, TZ);
+    expect(pain.ok && pain.value).toMatchObject({ score: 6, bodyLocation: 'Bas du dos', description: null });
+    expect(validateJournalEntry({ kind: 'pain', date: '2026-11-04', time: '10:00', bodyLocation: 'Dos' }, NOW, TZ)).toMatchObject({ ok: false, errors: { score: expect.any(String) } });
+    for (const kind of ['mood', 'energy', 'fatigue']) {
+      const r = validateJournalEntry({ kind, date: '2026-11-04', time: '10:00', score: '0' }, NOW, TZ);
+      expect(r.ok && r.value.score).toBe(0); // 0 est une vraie valeur, pas une absence
+    }
+    // La localisation n'est gardée que pour une douleur ou un symptôme.
+    const mood = validateJournalEntry({ kind: 'mood', date: '2026-11-04', time: '10:00', score: '7', bodyLocation: 'Tête' }, NOW, TZ);
+    expect(mood.ok && mood.value.bodyLocation).toBeNull();
+  });
+  it('sommeil (réveils, qualité), eau, repas avec valeurs nutritionnelles indiquées', () => {
+    const sleep = validateJournalEntry({ kind: 'sleep', date: '2026-11-03', time: '23:30', endTime: '06:45', awakenings: '2', score: '6' }, NOW, TZ);
+    expect(sleep.ok && sleep.value).toMatchObject({ awakenings: 2, score: 6 });
+    expect(sleep.ok && (sleep.value.endedAt!.getTime() - sleep.value.at.getTime()) / 3_600_000).toBe(7.25);
+    const water = validateJournalEntry({ kind: 'hydration', date: '2026-11-04', time: '10:00', volumeMl: '250' }, NOW, TZ);
+    expect(water.ok && water.value.volumeMl).toBe(250);
+    expect(validateJournalEntry({ kind: 'hydration', date: '2026-11-04', time: '10:00' }, NOW, TZ).ok).toBe(false);
+    const meal = validateJournalEntry({ kind: 'meal', mealKind: 'lunch', date: '2026-11-04', time: '10:00', description: 'Salade', kcal: '550', protein: '32,5', fat: '20', fibre: '8' }, NOW, TZ);
+    expect(meal.ok && meal.value).toMatchObject({ kcal: 550, proteinG: 32.5, fatG: 20, fibreG: 8 });
+    expect(validateJournalEntry({ kind: 'meal', mealKind: 'lunch', date: '2026-11-04', time: '10:00', description: 'Salade', protein: '900' }, NOW, TZ).ok).toBe(false);
+    // Valeurs nutritionnelles ignorées hors repas.
+    const other = validateJournalEntry({ kind: 'activity', date: '2026-11-04', time: '10:00', description: 'Vélo', kcal: '300' }, NOW, TZ);
+    expect(other.ok && other.value.kcal).toBeNull();
   });
   it('exige un texte et un type connu', () => {
     expect(validateJournalEntry({ kind: 'symptom', date: '2026-11-04', time: '10:00' }, NOW, TZ).ok).toBe(false);

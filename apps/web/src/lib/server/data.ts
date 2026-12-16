@@ -7,7 +7,7 @@ import { isLabQualitative, type LabQualitative } from '@bilanx/domain';
 import { addDays, dayBounds } from '@bilanx/domain';
 import { DEMO_LAB_RESULTS, DEMO_TIMEZONE, demoDay, demoSensorRange, type DemoEvent } from '@/lib/demo-data';
 import { glucose as glucoseRecords, insulin, journal, profiles } from './auth';
-import { JOURNAL_KINDS, MEAL_KINDS } from '@bilanx/domain';
+import { JOURNAL_KINDS, MEAL_KINDS, SCORE_SCALES } from '@bilanx/domain';
 import type { CapillaryReading, JournalRow } from '@bilanx/records';
 import { canAccess } from '@bilanx/profiles';
 import type { AppContext } from './context';
@@ -125,11 +125,28 @@ export async function sensorRange(ctx: AppContext, from: LocalDate, to: LocalDat
   return all.filter((r) => r.kind === 'sensor');
 }
 
+/** Détails du journal de santé en mots : « 6/10 », « bas du dos », « 2 réveils », « 250 mL », « 550 kcal (indiquées) »… */
+export function journalDetails(r: JournalRow): string[] {
+  const g = (n: number) => String(n).replace('.', ',');
+  return [
+    r.score !== null ? `${SCORE_SCALES[r.kind]?.label ?? 'Niveau'} ${r.score}/10` : null,
+    r.bodyLocation,
+    r.awakenings !== null ? `${r.awakenings} réveil${r.awakenings > 1 ? 's' : ''}` : null,
+    r.volumeMl !== null ? `${r.volumeMl.toLocaleString('fr-FR')} mL` : null,
+    r.kcal !== null ? `${r.kcal} kcal` : null,
+    r.proteinG !== null ? `${g(r.proteinG)} g de protéines` : null,
+    r.fatG !== null ? `${g(r.fatG)} g de lipides` : null,
+    r.fibreG !== null ? `${g(r.fibreG)} g de fibres` : null,
+  ].filter((x): x is string => !!x);
+}
+
 /** Entrée du journal → événement affiché sur la courbe (libellé et détail lisibles). */
 export function journalToEvent(r: JournalRow): DemoEvent {
   const label = r.kind === 'meal' && r.mealKind ? MEAL_KINDS[r.mealKind] : JOURNAL_KINDS[r.kind].label;
-  const parts = [r.description, r.carbsG !== null ? `${String(r.carbsG).replace('.', ',')} g de glucides (indiqués)` : null, r.intensity ? `intensité ${r.intensity}/5` : null, r.comment];
-  return { at: r.at, kind: r.kind, label, detail: parts.filter(Boolean).join(' · ') };
+  const parts = [r.description, r.carbsG !== null ? `${String(r.carbsG).replace('.', ',')} g de glucides (indiqués)` : null, r.intensity ? `intensité ${r.intensity}/5` : null, ...journalDetails(r), r.comment];
+  // Les nouveaux types du journal de santé (douleur, humeur…) s'affichent sur la courbe comme « autre événement ».
+  const kind: DemoEvent['kind'] = ['pain', 'mood', 'energy', 'fatigue', 'hydration'].includes(r.kind) ? 'other' : (r.kind as DemoEvent['kind']);
+  return { at: r.at, kind, label, detail: parts.filter(Boolean).join(' · ') };
 }
 
 /** Toutes les mesures (capteur et capillaires) d'une période, pour le rapport. */

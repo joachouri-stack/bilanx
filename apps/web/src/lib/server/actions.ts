@@ -615,6 +615,14 @@ export async function addJournalAction(_: FormState, fd: FormData): Promise<Form
     carbs: str(fd, 'carbs'),
     intensity: str(fd, 'intensity'),
     comment: str(fd, 'comment'),
+    score: str(fd, 'score'),
+    bodyLocation: str(fd, 'bodyLocation'),
+    awakenings: str(fd, 'awakenings'),
+    volumeMl: str(fd, 'volumeMl'),
+    kcal: str(fd, 'kcal'),
+    protein: str(fd, 'protein'),
+    fat: str(fd, 'fat'),
+    fibre: str(fd, 'fibre'),
   };
   if (ctx.active.kind !== 'real') return { errors: { form: 'Le profil de démonstration est en lecture seule : choisissez votre profil.' }, values };
   let r;
@@ -626,6 +634,8 @@ export async function addJournalAction(_: FormState, fd: FormData): Promise<Form
   }
   if (!r.ok) return { attempt: crypto.randomUUID(), fieldErrors: r.errors, errors: { form: 'Vérifiez les champs signalés.' }, values };
   revalidatePath('/journal');
+  revalidatePath('/sommeil');
+  revalidatePath('/nutrition');
   return { attempt: crypto.randomUUID(), ok: true, message: 'Ajouté au journal.', values: { kind: values.kind, date: values.date } };
 }
 

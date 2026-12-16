@@ -17,7 +17,7 @@ import {
 import { DEMO_TIMEZONE, demoDay, demoToday } from '@/lib/demo-data';
 import { appContext, displayUnits, moduleAllowed } from '@/lib/server/context';
 import { insulin, journal } from '@/lib/server/auth';
-import { glucoseDay, meterRange } from '@/lib/server/data';
+import { glucoseDay, journalDetails, meterRange } from '@/lib/server/data';
 import { deleteJournalAction } from '@/lib/server/actions';
 import { Button, ButtonLink, Card, CardHeader, Chip, EmptyState, Meta, PageHeader, buttonClass } from '@/components/ui';
 import { DayNav } from '@/components/day-nav';
@@ -48,6 +48,11 @@ const KIND_ICON: Record<JournalKind, IconName> = {
   illness: 'journal',
   symptom: 'journal',
   medication: 'pill',
+  pain: 'journal',
+  mood: 'sparkle',
+  energy: 'sparkle',
+  fatigue: 'journal',
+  hydration: 'drop',
   other: 'journal',
 };
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
@@ -89,6 +94,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
           r.quantities,
           r.carbsG !== null ? `${formatNumberFr(r.carbsG)} g de glucides (indiqués)` : null,
           r.intensity ? `intensité ${r.intensity}/5` : null,
+          ...journalDetails(r),
           r.comment,
         ]
           .filter(Boolean)

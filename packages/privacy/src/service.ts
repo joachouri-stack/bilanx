@@ -114,11 +114,12 @@ export function createPrivacyService(cfg: PrivacyConfig) {
     );
 
     const journal = await P.withProfileData(actor, profileId, 'journal', 'read', (tx) =>
-      tx`SELECT occurred_at, ended_at, kind, meal_kind, description, quantities, carbs_g, intensity, comment FROM journal_entry
+      tx`SELECT occurred_at, ended_at, kind, meal_kind, description, quantities, carbs_g, intensity, comment,
+                score, body_location, awakenings, volume_ml, kcal, protein_g, fat_g, fibre_g FROM journal_entry
          WHERE profile_id = ${profileId} AND deleted_at IS NULL ORDER BY occurred_at`);
     files[`${dir}/journal.csv`] = csv(
-      ['debut', 'fin', 'type', 'repas', 'description', 'quantites', 'glucides_g', 'intensite', 'commentaire'],
-      journal.map((r) => [r.occurred_at, r.ended_at, r.kind, r.meal_kind, r.description, r.quantities, r.carbs_g, r.intensity, r.comment]),
+      ['debut', 'fin', 'type', 'repas', 'description', 'quantites', 'glucides_g', 'intensite', 'commentaire', 'echelle_0_10', 'localisation', 'reveils', 'eau_ml', 'kcal', 'proteines_g', 'lipides_g', 'fibres_g'],
+      journal.map((r) => [r.occurred_at, r.ended_at, r.kind, r.meal_kind, r.description, r.quantities, r.carbs_g, r.intensity, r.comment, r.score, r.body_location, r.awakenings, r.volume_ml, r.kcal, r.protein_g, r.fat_g, r.fibre_g]),
     );
 
     const [meds, intakes] = await P.withProfileData(actor, profileId, 'medications', 'read', async (tx) => [
