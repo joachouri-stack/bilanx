@@ -6,6 +6,7 @@ export const MODULES = [
   { key: 'medications', label: 'Médicaments' },
   { key: 'journal', label: 'Journal & repas' },
   { key: 'activity', label: 'Activité & pas' },
+  { key: 'vitals', label: 'Indicateurs (tension, cœur, température…)' },
   { key: 'documents', label: 'Documents' },
   { key: 'appointments', label: 'Rendez-vous' },
   { key: 'reports', label: 'Rapports' },

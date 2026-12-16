@@ -125,14 +125,15 @@ describe.skipIf(!TEST_DB)('partage sécurisé d’un rapport (PostgreSQL réel)'
   });
 
   it('tâche de fond : efface les PDF expirés, conserve les partages actifs', async () => {
+    // La règle de la base utilise l'heure réelle du serveur (non falsifiable par l'application) :
+    // horloge de l'application alignée sur la base AVANT de créer le partage conservé (sinon, créé à la date
+    // fixe des tests, il expirerait avec le temps), puis on fait expirer en base tous les autres partages.
+    ctx.clock.t = new Date(Date.now());
     const keep = await make({ duration: '30' });
     if (!keep.ok) throw new Error();
-    // La règle de la base utilise l'heure réelle du serveur (non falsifiable par l'application) :
-    // on fait expirer en base tous les partages sauf celui-ci.
     const admin = createSql(TEST_DB, { max: 1 });
     await admin`UPDATE share_link SET expires_at = now() - interval '1 hour' WHERE id <> ${keep.id}`;
     await admin.end();
-    ctx.clock.t = new Date(Date.now()); // horloge de l'application alignée sur la base
     expect(await share.purgeExpired()).toBeGreaterThan(0);
     expect(await share.purgeExpired()).toBe(0);
     const o = await share.open(keep.token, keep.code, client);

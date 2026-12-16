@@ -179,6 +179,14 @@ export function createPrivacyService(cfg: PrivacyConfig) {
       plans.map((r) => [r.label, r.specialty, r.every_months, r.fixed_month, r.remind_days, r.last_done, r.lab_analyte, r.created_at]),
     );
 
+    const vitals = await P.withProfileData(actor, profileId, 'vitals', 'read', (tx) =>
+      tx`SELECT kind, value, value2, unit, measured_at, source_type, note, created_at FROM vital_measure
+         WHERE profile_id = ${profileId} AND deleted_at IS NULL ORDER BY measured_at`);
+    files[`${dir}/indicateurs.csv`] = csv(
+      ['indicateur', 'valeur', 'valeur_2', 'unite', 'mesure_le', 'source', 'note', 'ajoute_le'],
+      vitals.map((r) => [r.kind, r.value, r.value2, r.unit, r.measured_at, r.source_type, r.note, r.created_at]),
+    );
+
     const steps = await P.withProfileData(actor, profileId, 'activity', 'read', (tx) =>
       tx`SELECT to_char(day, 'YYYY-MM-DD') AS day, steps FROM activity_daily WHERE profile_id = ${profileId} ORDER BY day`);
     files[`${dir}/activite-pas.csv`] = csv(['jour', 'pas'], steps.map((r) => [r.day, r.steps]));

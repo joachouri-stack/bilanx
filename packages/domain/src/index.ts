@@ -20,3 +20,4 @@ export * from './glucose-entry';
 export * from './glucose-meter';
 export * from './gym';
 export * from './care-plan';
+export * from './vitals';
