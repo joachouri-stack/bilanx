@@ -1,14 +1,14 @@
 # BILANX — Feuille de route de l'évolution
 
 > Document de suivi de la mission « Évolution complète de BILANX ». Mis à jour à la fin de chaque phase.
-> Dernière mise à jour : 16 décembre 2026 — **Phase 2 (architecture et navigation) terminée, en attente de validation.**
+> Dernière mise à jour : 16 décembre 2026 — **Phase 2 validée et envoyée sur `main` ; prochaine étape : phase 3 (après votre feu vert).**
 
 ## 0. État d'avancement
 
 | Phase | Contenu | État |
 |---|---|---|
 | 1 | Audit, inventaire, sauvegarde, protection de l'accueil, plan | ✅ terminée, validée |
-| 2 | Architecture et navigation (menu par catégories, garde de l'accueil, modèle « mesures ») | ✅ terminée — **en attente de validation** (sur la branche de travail, non déployée) |
+| 2 | Architecture et navigation (menu par catégories, garde de l'accueil, modèle « mesures ») | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 3 | Indicateurs de santé (tension, fréquence cardiaque, IMC, tour de taille, SpO2, température…) | à faire |
 | 4 | Traitements et suivi quotidien (stock, renouvellement, effets indésirables, sommeil, nutrition, hydratation, journal) | à faire |
 | 5 | Dossier médical et analyses (recherche, étiquettes, doublons, nouvelles catégories) | à faire |
@@ -17,7 +17,7 @@
 | 8 | Rapports et intégrations (périodes, CSV, sources, synchronisations) | à faire |
 | 9 | Audit final (tests, sécurité, performance, accueil identique) | à faire |
 
-Aucune modification fonctionnelle n'a été faite pendant la phase 1. Phase 2 : sur la branche de travail `claude/intelligent-lamport-w10ri9`, **pas encore sur `main`** (pas déployée).
+Aucune modification fonctionnelle n'a été faite pendant la phase 1. Phase 2 : validée et envoyée sur `main` le 16/12/2026 (commit `179ed7c`).
 
 ---
 
