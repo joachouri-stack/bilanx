@@ -91,7 +91,57 @@ export function createJournalService(cfg: JournalServiceConfig) {
     );
   }
 
-  return { add, list, remove };
+  /** Objectifs nutritionnels et d'hydratation (tous facultatifs, fixés par la personne). */
+  async function goals(actor: Actor, profileId: string): Promise<NutritionGoals> {
+    const [r] = await P.withProfileData(actor, profileId, 'journal', 'read', (tx) =>
+      tx<{ water_ml: number | null; kcal: number | null; carbs_g: number | null; protein_g: number | null; fat_g: number | null; fibre_g: number | null }[]>`
+        SELECT water_ml, kcal, carbs_g, protein_g, fat_g, fibre_g FROM nutrition_goal WHERE profile_id = ${profileId}`,
+    );
+    return { waterMl: r?.water_ml ?? null, kcal: r?.kcal ?? null, carbsG: r?.carbs_g ?? null, proteinG: r?.protein_g ?? null, fatG: r?.fat_g ?? null, fibreG: r?.fibre_g ?? null };
+  }
+
+  async function setGoals(actor: Actor, profileId: string, raw: Record<keyof NutritionGoals, string>): Promise<{ ok: true } | { ok: false; errors: Partial<Record<keyof NutritionGoals, string>> }> {
+    const limits: Record<keyof NutritionGoals, [number, number, string]> = {
+      waterMl: [100, 10000, 'Eau : entre 100 et 10 000 mL.'],
+      kcal: [500, 10000, 'Calories : entre 500 et 10 000.'],
+      carbsG: [0, 1000, 'Glucides : entre 0 et 1 000 g.'],
+      proteinG: [0, 500, 'Protéines : entre 0 et 500 g.'],
+      fatG: [0, 500, 'Lipides : entre 0 et 500 g.'],
+      fibreG: [0, 200, 'Fibres : entre 0 et 200 g.'],
+    };
+    const v = {} as NutritionGoals;
+    const errors: Partial<Record<keyof NutritionGoals, string>> = {};
+    for (const k of Object.keys(limits) as (keyof NutritionGoals)[]) {
+      const t = (raw[k] ?? '').trim().replace(/\s/g, '');
+      if (!t) {
+        v[k] = null;
+        continue;
+      }
+      const n = Number(t);
+      const [min, max, msg] = limits[k];
+      if (!Number.isInteger(n) || n < min || n > max) errors[k] = msg;
+      else v[k] = n;
+    }
+    if (Object.keys(errors).length) return { ok: false, errors };
+    await P.withProfileData(actor, profileId, 'journal', 'write', (tx) =>
+      tx`INSERT INTO nutrition_goal (profile_id, water_ml, kcal, carbs_g, protein_g, fat_g, fibre_g, updated_by, updated_at)
+         VALUES (${profileId}, ${v.waterMl}, ${v.kcal}, ${v.carbsG}, ${v.proteinG}, ${v.fatG}, ${v.fibreG}, ${actor.accountId}, ${now()})
+         ON CONFLICT (profile_id) DO UPDATE SET water_ml = EXCLUDED.water_ml, kcal = EXCLUDED.kcal, carbs_g = EXCLUDED.carbs_g,
+           protein_g = EXCLUDED.protein_g, fat_g = EXCLUDED.fat_g, fibre_g = EXCLUDED.fibre_g, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at`,
+    );
+    return { ok: true };
+  }
+
+  return { add, list, remove, goals, setGoals };
+}
+
+export interface NutritionGoals {
+  waterMl: number | null;
+  kcal: number | null;
+  carbsG: number | null;
+  proteinG: number | null;
+  fatG: number | null;
+  fibreG: number | null;
 }
 
 export type JournalService = ReturnType<typeof createJournalService>;

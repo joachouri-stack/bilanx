@@ -57,6 +57,8 @@ export const NAV_MODULES: Record<string, ModuleKey> = {
   '/poids': 'activity',
   '/indicateurs': 'vitals',
   '/journal': 'journal',
+  '/sommeil': 'journal',
+  '/nutrition': 'journal',
   '/documents': 'documents',
   '/ordonnances': 'documents',
   '/rendez-vous': 'appointments',

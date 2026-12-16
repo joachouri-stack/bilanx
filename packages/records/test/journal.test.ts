@@ -65,4 +65,20 @@ describe.skipIf(!TEST_DB)('journal des repas et événements (PostgreSQL réel)'
     expect((await journal.list(marc, pid, day[0], day[1])).length).toBe(2);
     await expect(journal.add(marc, pid, { kind: 'other', date: '2026-11-04', time: '10:00', description: 'x' })).rejects.toBeInstanceOf(ForbiddenError);
   });
+
+  it('journal de santé et objectifs : nouvelles valeurs enregistrées et relues ; objectifs facultatifs et bornés', async () => {
+    const r = await journal.add(jo, pid, { kind: 'pain', date: '2026-11-04', time: '09:00', score: '6', bodyLocation: 'Dos' });
+    expect(r.ok).toBe(true);
+    await journal.add(jo, pid, { kind: 'hydration', date: '2026-11-04', time: '09:05', volumeMl: '250' });
+    const rows = await journal.list(jo, pid, day[0], day[1]);
+    expect(rows.find((x) => x.kind === 'pain')).toMatchObject({ score: 6, bodyLocation: 'Dos' });
+    expect(rows.find((x) => x.kind === 'hydration')?.volumeMl).toBe(250);
+    expect(await journal.goals(jo, pid)).toEqual({ waterMl: null, kcal: null, carbsG: null, proteinG: null, fatG: null, fibreG: null });
+    expect(await journal.setGoals(jo, pid, { waterMl: '1500', kcal: '', carbsG: '180', proteinG: '', fatG: '', fibreG: '' })).toEqual({ ok: true });
+    expect(await journal.goals(jo, pid)).toMatchObject({ waterMl: 1500, kcal: null, carbsG: 180 });
+    expect(await journal.setGoals(jo, pid, { waterMl: '20', kcal: '', carbsG: '', proteinG: '', fatG: '', fibreG: '' })).toMatchObject({ ok: false });
+    // Lecture seule (Marc) : objectifs lisibles, pas modifiables.
+    expect((await journal.goals(marc, pid)).waterMl).toBe(1500);
+    await expect(journal.setGoals(marc, pid, { waterMl: '2000', kcal: '', carbsG: '', proteinG: '', fatG: '', fibreG: '' })).rejects.toBeInstanceOf(ForbiddenError);
+  });
 });

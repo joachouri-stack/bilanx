@@ -1347,3 +1347,33 @@ export async function removeVitalAction(fd: FormData): Promise<void> {
   revalidatePath('/indicateurs');
   redirect(isVitalKind(kind) ? `/indicateurs/${kind}?supprime=1` : '/indicateurs');
 }
+
+
+// ───────────────────────── Nutrition et hydratation ─────────────────────────
+/** Un verre d'eau noté tout de suite (boutons « + 250 mL » de la page Nutrition). */
+export async function addWaterAction(fd: FormData): Promise<void> {
+  const ctx = await appContext();
+  if (ctx.active.kind !== 'real') return;
+  const now = new Date();
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(now);
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
+  await journal().add(ctx.user, ctx.active.access.profileId, { kind: 'hydration', date, time, volumeMl: str(fd, 'ml') });
+  revalidatePath('/nutrition');
+  revalidatePath('/journal');
+}
+
+export async function saveNutritionGoalsAction(_: FormState, fd: FormData): Promise<FormState> {
+  const ctx = await appContext();
+  const values = { waterMl: str(fd, 'waterMl'), kcal: str(fd, 'kcal'), carbsG: str(fd, 'carbsG'), proteinG: str(fd, 'proteinG'), fatG: str(fd, 'fatG'), fibreG: str(fd, 'fibreG') };
+  if (ctx.active.kind !== 'real') return { errors: { form: 'Le profil de démonstration est en lecture seule.' }, values };
+  let r;
+  try {
+    r = await journal().setGoals(ctx.user, ctx.active.access.profileId, values);
+  } catch (e) {
+    if (e instanceof ForbiddenError) return { attempt: crypto.randomUUID(), errors: { form: e.message }, values };
+    throw e;
+  }
+  if (!r.ok) return { attempt: crypto.randomUUID(), fieldErrors: r.errors, errors: { form: 'Vérifiez les champs signalés.' }, values };
+  revalidatePath('/nutrition');
+  return { ok: true, attempt: crypto.randomUUID(), message: 'Objectifs enregistrés.', values };
+}
