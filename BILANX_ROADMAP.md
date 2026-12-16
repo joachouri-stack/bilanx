@@ -25,7 +25,7 @@ Aucune modification fonctionnelle n'a été faite pendant la phase 1.
 
 | Élément | Action | État |
 |---|---|---|
-| Code | Étiquette Git `sauvegarde-avant-evolution-2026-12-16` sur le commit `04bb849` (= `main` en production) | ✅ |
+| Code | État de production = commit `04bb849` sur `main`, conservé dans l'historique Git (toute version est récupérable). L'envoi d'une étiquette Git de sauvegarde a été refusé par GitHub (403) : à créer depuis GitHub si vous le souhaitez (Releases → *Draft a new release* → tag `sauvegarde-avant-evolution` sur `04bb849`). | ✅ (étiquette : optionnelle) |
 | Base de production (Coolify) | **À faire par vous** : Coolify → base PostgreSQL → *Backups* → *Backup now* (procédure : `docs/deploiement-coolify.md` § Sauvegardes). Je n'ai pas accès au serveur. | ⏳ |
 | Clé `BILANX_SECRET_KEY` | Doit être conservée à part (gestionnaire de mots de passe) : sans elle, la sauvegarde est inutilisable. | à vérifier par vous |
 | Contrôle de restauration | Outil existant : `npm run sauvegarde:verifier` (déchiffre chaque document et chaque secret, vérifie le journal d'audit). | existant |
@@ -265,5 +265,5 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 - Fichiers modifiés : `BILANX_ROADMAP.md` (création). Aucun code applicatif modifié.
 - Migrations : aucune.
 - Tests : unitaires et bout en bout verts au dernier passage (`poids`, `glycemie`, `accessibilite`, `rendez-vous`…).
-- Sauvegarde : étiquette Git créée ; sauvegarde de la base de production à faire par vous dans Coolify.
+- Sauvegarde : code préservé dans l'historique Git (commit `04bb849`) ; étiquette refusée par GitHub (403) ; sauvegarde de la base de production à faire par vous dans Coolify.
 - Problèmes rencontrés : aucun.
