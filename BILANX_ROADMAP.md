@@ -291,7 +291,7 @@ le bouton n'a pas réagi et on appuie à nouveau.
   page… ») ; fixe si l'animation est désactivée sur le téléphone ;
 - petit indicateur tournant sur l'onglet du bas ou l'entrée du menu latéral touchée.
 
-Testé avec un réseau ralenti (1,5 s par page) : le retour visuel apparaît en moins de 0,3 s.
+Testé avec un réseau ralenti (1,5 s par page) : le retour visuel apparaît en moins de 0,3 s. Suite complète : 33 scénarios / 365 étapes.
 
 ### Phase 9 — Audit final (16/12/2026)
 Commit `57e4435`. Validée et envoyée sur `main` le 16/12/2026. **Mission d'évolution terminée (phases 1 à 9).**
