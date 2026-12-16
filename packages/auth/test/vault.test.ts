@@ -25,8 +25,17 @@ describe.skipIf(!TEST_DB)('coffre d’identifiants (PostgreSQL réel)', () => {
     const r = await vault.add(jo, { service: ' Doctolib ', url: 'doctolib.fr', login: 'jo@exemple.fr', password: 'S3cr3t!é' });
     expect(r.ok).toBe(true);
     const id = r.ok ? r.id : '';
-    const [raw] = await ctx.sql<{ secret_enc: Buffer }[]>`SELECT secret_enc FROM vault_entry WHERE id = ${id}`;
+    // Lecture brute au nom de Jo (RLS) : le mot de passe est chiffré en base.
+    const asAccount = (acc: string) =>
+      ctx.sql.begin(async (tx) => {
+        await tx`SELECT set_config('app.account_id', ${acc}, true)`;
+        return tx<{ secret_enc: Buffer }[]>`SELECT secret_enc FROM vault_entry WHERE id = ${id}`;
+      });
+    const [raw] = await asAccount(jo);
     expect(raw!.secret_enc.toString('utf8')).not.toContain('S3cr3t');
+    // Isolation dans la base elle-même : sans compte, ou au nom d'un autre compte, la ligne est invisible.
+    expect(await ctx.sql`SELECT 1 FROM vault_entry WHERE id = ${id}`).toHaveLength(0);
+    expect(await asAccount(marc)).toHaveLength(0);
     const list = await vault.list(jo);
     expect(list).toEqual([expect.objectContaining({ service: 'Doctolib', url: 'https://doctolib.fr/', login: 'jo@exemple.fr' })]);
     expect(JSON.stringify(list)).not.toContain('S3cr3t');

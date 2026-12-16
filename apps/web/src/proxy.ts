@@ -33,18 +33,60 @@ function demoPass(expected: string, secret = process.env.BILANX_SECRET_KEY ?? ''
   return createHmac('sha256', `bilanx-demo:${secret}`).update(expected).digest('base64url');
 }
 
+/**
+ * Content-Security-Policy (protection supplémentaire contre l'injection de script) :
+ * - scripts : seulement ceux de l'application, signés par un jeton à usage unique (nonce) que Next.js
+ *   applique à ses propres scripts ; aucun script en ligne ni venu d'un autre site ;
+ * - images, polices, connexions, cadres : uniquement le site lui-même (les documents s'ouvrent dans un cadre du site) ;
+ * - formulaires : envoyés seulement au site ; la page ne peut être affichée dans le cadre d'un autre site.
+ * Les fichiers servis tels quels (documents, rapports PDF, API) gardent leurs propres en-têtes.
+ */
+function contentSecurityPolicy(nonce: string): string {
+  const dev = process.env.NODE_ENV !== 'production';
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "frame-src 'self'",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "media-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+}
+
+/** Suite normale de la requête, avec la politique de sécurité sur les pages (pas sur les fichiers et l'API). */
+function pass(request: NextRequest): NextResponse {
+  const path = request.nextUrl.pathname;
+  if (path.startsWith('/api/') || /^\/partage\/[^/]+\/rapport$/.test(path) || PUBLIC_FILES.has(path) || path.startsWith('/icons/')) return NextResponse.next();
+  const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
+  const policy = contentSecurityPolicy(nonce);
+  // Next.js lit le nonce dans l'en-tête de la requête et l'applique à ses scripts.
+  const headers = new Headers(request.headers);
+  headers.set('content-security-policy', policy);
+  const res = NextResponse.next({ request: { headers } });
+  res.headers.set('Content-Security-Policy', policy);
+  return res;
+}
+
 export function proxy(request: NextRequest) {
   const expected = process.env.BILANX_BASIC_AUTH;
   const path = request.nextUrl.pathname;
-  if (!expected || PUBLIC_FILES.has(path) || OWN_AUTH.has(path) || path.startsWith('/icons/')) return NextResponse.next();
-  const pass = demoPass(expected);
+  if (!expected || PUBLIC_FILES.has(path) || OWN_AUTH.has(path) || path.startsWith('/icons/')) return pass(request);
+  const passCookie = demoPass(expected);
   const cookie = request.cookies.get(PASS_COOKIE)?.value ?? '';
-  if (cookie && same(cookie, pass)) return NextResponse.next();
+  if (cookie && same(cookie, passCookie)) return pass(request);
   const header = request.headers.get('authorization') ?? '';
   const given = header.startsWith('Basic ') ? Buffer.from(header.slice(6), 'base64').toString('utf8') : '';
   if (same(given, expected)) {
-    const res = NextResponse.next();
-    res.cookies.set(PASS_COOKIE, pass, { httpOnly: true, secure: SECURE, sameSite: 'lax', path: '/', maxAge: PASS_MAX_AGE });
+    const res = pass(request);
+    res.cookies.set(PASS_COOKIE, passCookie, { httpOnly: true, secure: SECURE, sameSite: 'lax', path: '/', maxAge: PASS_MAX_AGE });
     return res;
   }
   return new NextResponse('Accès réservé.', {
