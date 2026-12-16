@@ -14,7 +14,7 @@
 | 5 | Dossier médical et analyses (recherche, étiquettes, doublons, nouvelles catégories) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 6 | Agenda et prévention (suivis réguliers → espace Prévention, vaccinations, dépistages) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 7 | Intelligence artificielle (locale d'abord ; externe seulement après décision HDS/consentement) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
-| 8 | Rapports et intégrations (périodes, CSV, sources, synchronisations) | ✅ terminée, en attente de validation |
+| 8 | Rapports et intégrations (périodes, CSV, sources, synchronisations) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 9 | Audit final (tests, sécurité, performance, accueil identique) | à faire |
 
 Aucune modification fonctionnelle n'a été faite pendant la phase 1. Phase 2 : validée et envoyée sur `main` le 16/12/2026 (commit `179ed7c`).
@@ -266,7 +266,7 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 ## 9. Journal des phases
 
 ### Phase 8 — Rapports et intégrations (16/12/2026)
-En attente de validation.
+Commit `0463525`. Validée et envoyée sur `main` le 16/12/2026.
 
 | Élément | Résultat |
 |---|---|
