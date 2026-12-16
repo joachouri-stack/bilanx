@@ -4,10 +4,10 @@ import { demoToday } from '@/lib/demo-data';
 import { appContext, moduleAllowed } from '@/lib/server/context';
 import { weightAround, weightRange } from '@/lib/server/weight-data';
 import { removeWeightAction } from '@/lib/server/actions';
-import { Card, Meta, PageHeader, Segmented } from '@/components/ui';
+import { Card, Meta, PageHeader, Segmented, buttonClass } from '@/components/ui';
 import { AnalysesChart } from '@/components/analyses-chart';
 import { ConfirmDelete } from '@/components/autres-confirmer';
-import { Disclosure } from '@/components/disclosure';
+import { Disclosure, OpenDisclosureLink } from '@/components/disclosure';
 import { Icon } from '@/components/icon';
 import { WeightForm } from '@/components/weight-form';
 import { ModuleForbidden } from '@/components/module-forbidden';
@@ -59,7 +59,18 @@ export default async function WeightPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="fade-in">
-      <PageHeader title="Poids" subtitle={name} />
+      <PageHeader
+        title="Poids"
+        subtitle={name}
+        actions={
+          canWrite ? (
+            <OpenDisclosureLink target="ajouter-poids" className={buttonClass({ variant: 'primary', className: 'w-full sm:w-auto' })}>
+              <Icon name="plus" className="size-5" />
+              Nouvelle pesée
+            </OpenDisclosureLink>
+          ) : undefined
+        }
+      />
       <div className="grid gap-4 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start">
         <div className="flex min-w-0 flex-col gap-4">
           {/* Carte résumé : dernière pesée en grand, évolutions, repères. */}

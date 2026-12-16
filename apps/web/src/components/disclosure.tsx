@@ -40,3 +40,26 @@ export function Disclosure({
     </details>
   );
 }
+
+/**
+ * Lien qui ouvre un <details> de la page et y amène (ex. « Nouvelle pesée » en haut de la page Poids).
+ * Sans JavaScript, l'ancre suffit ; avec, le panneau s'ouvre même si l'adresse contient déjà l'ancre.
+ */
+export function OpenDisclosureLink({ target, className, children }: { target: string; className?: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={`#${target}`}
+      className={className}
+      onClick={(e) => {
+        const d = document.getElementById(target);
+        if (!(d instanceof HTMLDetailsElement)) return;
+        e.preventDefault();
+        d.open = true;
+        d.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        window.setTimeout(() => d.querySelector<HTMLInputElement>('input:not([type=hidden])')?.focus({ preventScroll: true }), 350);
+      }}
+    >
+      {children}
+    </a>
+  );
+}

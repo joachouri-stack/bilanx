@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { Button, ButtonLink } from '@/components/ui';
+import { reloadIfStale } from '@/components/error-watch';
 
 /**
  * Erreur inattendue pendant l'affichage d'une page. Aucun détail technique montré (le code `digest`
@@ -10,6 +11,8 @@ import { Button, ButtonLink } from '@/components/ui';
 export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     console.error(error);
+    // Version périmée (après un redéploiement) : on recharge la page au lieu d'afficher l'erreur.
+    reloadIfStale(`${error.name}: ${error.message}`);
   }, [error]);
   return (
     <div className="flex min-h-[60dvh] flex-col items-center justify-center px-4 py-10 text-center">

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Fraunces, Inter } from 'next/font/google';
 import './globals.css';
 import { ServiceWorker } from '@/components/service-worker';
+import { ErrorWatch } from '@/components/error-watch';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
 const fraunces = Fraunces({ subsets: ['latin'], variable: '--font-fraunces', weight: ['600'], display: 'swap' });
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="font-sans text-[15px] leading-normal">
         {children}
         <ServiceWorker />
+        <ErrorWatch />
       </body>
     </html>
   );
