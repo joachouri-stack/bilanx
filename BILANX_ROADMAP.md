@@ -1,14 +1,14 @@
 # BILANX — Feuille de route de l'évolution
 
 > Document de suivi de la mission « Évolution complète de BILANX ». Mis à jour à la fin de chaque phase.
-> Dernière mise à jour : 16 décembre 2026 — **Phase 1 (audit) terminée, en attente de validation.**
+> Dernière mise à jour : 16 décembre 2026 — **Phase 2 (architecture et navigation) terminée, en attente de validation.**
 
 ## 0. État d'avancement
 
 | Phase | Contenu | État |
 |---|---|---|
-| 1 | Audit, inventaire, sauvegarde, protection de l'accueil, plan | ✅ terminée — **en attente de validation** |
-| 2 | Architecture et navigation (menu par catégories, garde de l'accueil, modèle « mesures ») | ⏳ à valider |
+| 1 | Audit, inventaire, sauvegarde, protection de l'accueil, plan | ✅ terminée, validée |
+| 2 | Architecture et navigation (menu par catégories, garde de l'accueil, modèle « mesures ») | ✅ terminée — **en attente de validation** (sur la branche de travail, non déployée) |
 | 3 | Indicateurs de santé (tension, fréquence cardiaque, IMC, tour de taille, SpO2, température…) | à faire |
 | 4 | Traitements et suivi quotidien (stock, renouvellement, effets indésirables, sommeil, nutrition, hydratation, journal) | à faire |
 | 5 | Dossier médical et analyses (recherche, étiquettes, doublons, nouvelles catégories) | à faire |
@@ -17,7 +17,7 @@
 | 8 | Rapports et intégrations (périodes, CSV, sources, synchronisations) | à faire |
 | 9 | Audit final (tests, sécurité, performance, accueil identique) | à faire |
 
-Aucune modification fonctionnelle n'a été faite pendant la phase 1.
+Aucune modification fonctionnelle n'a été faite pendant la phase 1. Phase 2 : sur la branche de travail `claude/intelligent-lamport-w10ri9`, **pas encore sur `main`** (pas déployée).
 
 ---
 
@@ -185,9 +185,13 @@ l'existant** : `components/ui.tsx` (Card, Chip…), `components/icon.tsx`, `comp
 (`QUICK_ADD`), `lib/document-categories.ts` (`DOC_SHORTCUTS`), `lib/server/data.ts`, et les services qui alimentent
 `dashboard-data.ts`.
 
-**Garde automatique proposée (phase 2, tâche 1)** : un test qui fige l'accueil — structure HTML (balises, classes,
-textes fixes) et capture d'écran du profil de démonstration à date fixe, sur téléphone et ordinateur, clair et sombre —
-et échoue au moindre écart. Lancé à chaque phase.
+**Garde automatique (en place depuis la phase 2)** : scénario `accueil` (`apps/web/e2e/scenarios/accueil.cjs`,
+référence `apps/web/e2e/reference/accueil.json`, enregistrée sur l'état de production `04bb849`) :
+1. empreinte SHA-256 des 6 fichiers gelés ;
+2. structure HTML + styles calculés (couleurs, tailles, espacements, ombres) de l'accueil d'un compte neuf, en
+   ordinateur clair, ordinateur sombre et téléphone sombre.
+Vérifié en le provoquant : il échoue sur un changement de composant partagé (marge d'une carte) et sur un changement de
+couleur (jeton `--petrol`). Lancé avec toute la suite : `npm run e2e -- accueil`.
 
 Remarque : le menu (barre latérale, feuille « Menu ») et la barre du bas sont dans la **coque de l'application**,
 pas dans la page d'accueil ; les réorganiser ne change pas l'accueil. La barre du bas (Accueil · Glycémie · ＋ ·
@@ -260,6 +264,41 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 ---
 
 ## 9. Journal des phases
+
+### Phase 2 — Architecture et navigation (16/12/2026)
+Commits distincts sur la branche de travail : `2594418` (garde de l'accueil), `e4fb0d5` (menu), `f607e1a` (indicateurs),
+`8024d40` (sécurité).
+
+| Tâche | Résultat |
+|---|---|
+| 2.1 Garde de l'accueil | ✅ voir § 5 ; référence = production |
+| 2.2 Menu par catégories | ✅ 7 catégories repliables (Indicateurs de santé · Activité physique · Traitements · Suivi quotidien · Dossier médical · Agenda et prévention · Rapports) + compte ; tout ouvert par défaut, choix mémorisé sur l'appareil ; lien « Suivis réguliers » ; favoris inchangés ; barre du bas inchangée |
+| 2.3 Modèle des indicateurs | ✅ table `vital_measure` (migration 0041), module de droits `vitals`, validation, IMC calculé (jamais stocké), anti-doublon des synchronisations, export RGPD `indicateurs.csv` ; pas d'interface (phase 3) |
+| 2.4 Sécurité | ✅ Content-Security-Policy avec nonce sur toutes les pages ; RLS par compte sur `vault_entry` (migration 0042) |
+| Routes et permissions | ✅ aucune nouvelle page ; le lien « Suivis réguliers » suit les droits Rendez-vous ; le nouveau module `vitals` n'est visible par un proche que si vous le lui accordez |
+
+**Fichiers modifiés** : `lib/navigation.ts`, `components/app-shell.tsx`, `proxy.ts`, `packages/domain/src/vitals.ts` (nouveau),
+`packages/records/src/vitals.ts` (nouveau), `packages/profiles/src/modules.ts`, `packages/privacy/src/service.ts`,
+`packages/auth/src/vault.ts`, tests et scénarios. **Aucun fichier de l'accueil.**
+
+**Migrations** (additives, retour arrière écrit dans chaque fichier) : `0041_vital_measure.sql` (nouvelle table),
+`0042_vault_rls.sql` (politique de sécurité ; aucune donnée modifiée).
+
+**Tests** : unitaires/intégration tous verts (≈ 370) ; bout en bout **25/25 scénarios, 288 étapes**, dont garde de
+l'accueil, accessibilité WCAG 2.2 AA (clair/sombre, téléphone/ordinateur), nouveau contrôle « aucun blocage CSP ».
+
+**Décisions techniques**
+- Les catégories du menu regroupent les pages existantes ; aucune page ni donnée déplacée ou dupliquée.
+- Nouveaux indicateurs dans une table unique ; poids et glycémie restent dans leurs tables (pas de migration de données).
+- Nouveau module de droits `vitals` plutôt que réutiliser « Activité » : partage séparé avec les proches.
+- `libre_link` sans RLS (lu par la tâche de synchronisation pour tous les profils ; identifiants chiffrés).
+
+**Problèmes rencontrés**
+- Un test existant (partage) échouait depuis début décembre : il créait un partage de 30 jours à une date fixe de
+  novembre. Corrigé (test seulement).
+- Sélecteurs des tests ambigus avec les nouvelles catégories (menu latéral) : attribut `data-profils` ajouté au
+  sélecteur de profil.
+
 
 ### Phase 1 — Audit (16/12/2026)
 - Fichiers modifiés : `BILANX_ROADMAP.md` (création). Aucun code applicatif modifié.
