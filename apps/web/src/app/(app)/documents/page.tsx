@@ -47,6 +47,10 @@ const CAT_TONE: Record<string, { soft: string; solid: string }> = {
   analyses: { soft: 'bg-petrol-2 text-petrol', solid: 'border-petrol bg-petrol text-on-accent' },
   imagerie: { soft: 'bg-glucose-2 text-glucose', solid: 'border-glucose bg-glucose text-on-accent' },
   'comptes-rendus': { soft: 'bg-sage-2 text-sage', solid: 'border-sage bg-sage text-on-accent' },
+  urines: { soft: 'bg-indigo-2 text-indigo', solid: 'border-indigo bg-indigo text-on-accent' },
+  hospitalisations: { soft: 'bg-red-2 text-red', solid: 'border-red bg-red text-on-accent' },
+  certificats: { soft: 'bg-violet-2 text-violet', solid: 'border-violet bg-violet text-on-accent' },
+  vaccinations: { soft: 'bg-rose-2 text-rose', solid: 'border-rose bg-rose text-on-accent' },
   autres: { soft: 'bg-surface-2 text-ink-2', solid: 'border-ink-2 bg-ink-2 text-surface' },
 };
 /** « 2 ordonnances · 1 imagerie » (contenu d'un dossier de spécialité). */
@@ -55,6 +59,10 @@ const KIND_WORDS: Record<string, [string, string]> = {
   analyses: ['bilan', 'bilans'],
   imagerie: ['imagerie', 'imageries'],
   'comptes-rendus': ['compte rendu', 'comptes rendus'],
+  urines: ['analyse d’urine', 'analyses d’urine'],
+  hospitalisations: ['hospitalisation', 'hospitalisations'],
+  certificats: ['certificat', 'certificats'],
+  vaccinations: ['vaccination', 'vaccinations'],
   autres: ['autre', 'autres'],
 };
 const FOLDER_TONE: Record<string, string> = { mutuelle: 'bg-petrol-2 text-petrol', attestation: 'bg-surface-2 text-ink-2' };
@@ -131,7 +139,7 @@ function TypeTile({ href, icon, tone, label, count }: { href: string; icon: DocC
 export default async function DocumentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ supprime?: string; cat?: string; type?: string; examen?: string; specialite?: string; dossier?: string; tout?: string }>;
+  searchParams: Promise<{ supprime?: string; cat?: string; type?: string; examen?: string; specialite?: string; dossier?: string; tout?: string; q?: string; etiquette?: string; doublons?: string }>;
 }) {
   const ctx = await appContext();
   const sp = await searchParams;
@@ -146,9 +154,28 @@ export default async function DocumentsPage({
   const subType = specRoot ? categoryByKey(sp.type) : null;
   const subSpec = typeRoot ? specParam : null;
   const isHome = !typeRoot && !specRoot && !folder;
-  const showAll = isHome && sp.tout === '1';
+  // Recherche (titre, émetteur, étiquettes, type, spécialité), étiquette ou doublons : sur tous les documents.
+  const search = (sp.q ?? '').trim().slice(0, 80);
+  const tag = (sp.etiquette ?? '').trim().slice(0, 30);
+  const dupView = sp.doublons === '1';
+  const searching = isHome && (!!search || !!tag || dupView);
+  const showAll = isHome && (sp.tout === '1' || searching);
 
-  const rootTitle = typeRoot ? typeRoot.label : specRoot ? specRoot.short : folder ? folder.title : showAll ? 'Tous les documents' : 'Documents';
+  const rootTitle = typeRoot
+    ? typeRoot.label
+    : specRoot
+      ? specRoot.short
+      : folder
+        ? folder.title
+        : dupView
+          ? 'Doublons possibles'
+          : tag
+            ? `Étiquette « ${tag} »`
+            : search
+              ? 'Recherche'
+              : showAll
+                ? 'Tous les documents'
+                : 'Documents';
   const subTitle = exam
     ? EXAM_LABELS[exam]!
     : subSpec === 'aucune'
@@ -180,12 +207,38 @@ export default async function DocumentsPage({
   const inRoot = all.filter(
     (d) => (!typeRoot || typeRoot.kinds.includes(d.kind)) && (!specRoot || d.specialty === specRoot.code) && (!folder || d.folder === folder.code),
   );
+  // Doublons possibles : même fichier (mêmes octets) déposé plusieurs fois.
+  const bySha = new Map<string, Doc[]>();
+  for (const d of all) bySha.set(d.sha256.toString('hex'), [...(bySha.get(d.sha256.toString('hex')) ?? []), d]);
+  const dupIds = new Set([...bySha.values()].filter((g) => g.length > 1).flat().map((d) => d.id));
+  const dupExtra = [...bySha.values()].filter((g) => g.length > 1).reduce((a, g) => a + g.length - 1, 0);
+  const fold = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const words = fold(search).split(/\s+/).filter(Boolean);
+  const haystack = (d: Doc) =>
+    fold(
+      [d.title, d.issuer, ...d.tags, categoryOf(d.kind).label, categoryOf(d.kind).single, specialtyByCode(d.specialty)?.short, specialtyByCode(d.specialty)?.title, d.exam_type ? EXAM_LABELS[d.exam_type] : null, folderByCode(d.folder)?.title, d.document_date]
+        .filter(Boolean)
+        .join(' '),
+    );
   const list = inRoot.filter(
     (d) =>
       (!exam || d.exam_type === exam) &&
       (!subSpec || (subSpec === 'aucune' ? !d.specialty : d.specialty === subSpec)) &&
-      (!subType || subType.kinds.includes(d.kind)),
+      (!subType || subType.kinds.includes(d.kind)) &&
+      (!tag || d.tags.some((t) => t.toLowerCase() === tag.toLowerCase())) &&
+      (!dupView || dupIds.has(d.id)) &&
+      words.every((w) => haystack(d).includes(w)),
   );
+  // Étiquettes du profil (pour les filtres), de la plus utilisée à la moins utilisée.
+  const tagCounts = new Map<string, number>();
+  for (const d of all) for (const t of d.tags) tagCounts.set(t.toLowerCase(), (tagCounts.get(t.toLowerCase()) ?? 0) + 1);
+  const allTags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  // Export ZIP de ce qui est affiché (mêmes critères que la page).
+  const exportQs = new URLSearchParams(
+    Object.entries({ cat: sp.cat, type: sp.type, examen: sp.examen, specialite: sp.specialite, dossier: sp.dossier, q: search, etiquette: tag, doublons: dupView ? '1' : '' }).filter(
+      (e): e is [string, string] => !!e[1],
+    ),
+  ).toString();
   const fmt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeZone: 'Europe/Paris' });
   const fmtDay = (iso: string) => fmt.format(new Date(`${iso}T12:00:00Z`));
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
@@ -317,7 +370,7 @@ export default async function DocumentsPage({
                         {issuer ? ` · ${issuer}` : ''}
                         {d.page_count > 1 ? ` · ${plural(d.page_count, 'page', 'pages')}` : ''}
                       </span>
-                      {(showType || showSpec || (fo && !folder) || st) && (
+                      {(showType || showSpec || (fo && !folder) || st || d.tags.length > 0 || dupIds.has(d.id)) && (
                         <span className="mt-1 flex flex-wrap gap-1.5">
                           {showType && <span className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${tone.soft}`}>{c.single}</span>}
                           {fo && !folder && <span className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${FOLDER_TONE[fo.code]}`}>{fo.title}</span>}
@@ -328,6 +381,12 @@ export default async function DocumentsPage({
                             </span>
                           )}
                           {st && <Chip tone={st.tone}>{d.job_status === 'to_review' ? `${plural(d.pending, 'ligne', 'lignes')} à valider` : st.label}</Chip>}
+                          {d.tags.map((t) => (
+                            <span key={t} className="rounded-full border border-line px-2 py-0.5 text-[12px] font-medium text-ink-2">
+                              # {t}
+                            </span>
+                          ))}
+                          {dupIds.has(d.id) && <Chip tone="amber">doublon possible</Chip>}
                         </span>
                       )}
                     </span>
@@ -404,6 +463,49 @@ export default async function DocumentsPage({
         )}
 
         <div className="flex min-w-0 flex-col gap-4 lg:order-1">
+          {/* Recherche dans tous les documents (titre, médecin ou laboratoire, étiquettes, type, spécialité, date). */}
+          <form action="/documents" role="search" className="flex gap-2">
+            <label className="sr-only" htmlFor="recherche-documents">
+              Rechercher un document
+            </label>
+            <input
+              id="recherche-documents"
+              name="q"
+              type="search"
+              defaultValue={search}
+              maxLength={80}
+              placeholder="Rechercher : IRM genou, Dr Martin, 2025…"
+              className="min-h-12 w-full min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-base"
+            />
+            <button type="submit" className={buttonClass({ variant: 'secondary', className: '!px-4' })} aria-label="Rechercher">
+              <Icon name="chevronRight" className="size-5" />
+            </button>
+          </form>
+
+          {isHome && !showAll && dupExtra > 0 && (
+            <Link href="/documents?doublons=1" className="flex items-center gap-3 rounded-2xl border border-amber bg-amber-2 px-4 py-3 text-amber">
+              <Icon name="copy" className="size-5 shrink-0" />
+              <span className="flex-1 text-sm font-semibold">
+                {dupExtra} doublon{dupExtra > 1 ? 's' : ''} possible{dupExtra > 1 ? 's' : ''} : le même fichier ajouté plusieurs fois
+              </span>
+              <span aria-hidden>›</span>
+            </Link>
+          )}
+
+          {isHome && !showAll && allTags.length > 0 && (
+            <nav aria-label="Mes étiquettes" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+              <ul className="flex gap-2 pb-1">
+                {allTags.map(([t, n]) => (
+                  <li key={t}>
+                    <Link href={`/documents?etiquette=${encodeURIComponent(t)}`} className="flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 text-[15px] font-medium text-ink-2 hover:text-ink">
+                      # {t} <span className="tabular opacity-80">{n}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+
           {isHome && !showAll && (
             <>
               {/* Bandeau : l'essentiel en un coup d'œil. */}
@@ -589,6 +691,10 @@ export default async function DocumentsPage({
                   {specRoot && !subType ? ' · tous types' : ''}
                 </p>
                 {toReview > 0 && <span className="shrink-0 rounded-full bg-amber-2 px-3 py-1 text-sm font-semibold text-amber">{toReview} à valider</span>}
+                <a href={`/api/documents/export${exportQs ? `?${exportQs}` : ''}`} className={buttonClass({ variant: 'ghost', className: 'shrink-0 !px-3' })} download>
+                  <Icon name="document" className="size-4" />
+                  Exporter (ZIP)
+                </a>
               </section>
               <h2 className="sr-only">{`${pageTitle}, du plus récent au plus ancien`}</h2>
               {rowList}

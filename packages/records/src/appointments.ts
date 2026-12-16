@@ -117,6 +117,18 @@ export function createAppointmentsService(cfg: AppointmentsConfig) {
    * Associe un document ou un résultat au rendez-vous. L'élément doit appartenir au même
    * profil et être lisible par le compte (module Documents ou Analyses).
    */
+  /** Rendez-vous auxquels un document est associé (page du document). */
+  async function forDocument(actor: Actor, profileId: string, documentId: string): Promise<(AppointmentRow & { linkId: string })[]> {
+    if (!UUID.test(documentId)) return [];
+    const rows = await P.withProfileData(actor, profileId, 'appointments', 'read', (tx) =>
+      tx<(Row & { link_id: string })[]>`
+        SELECT a.id, a.starts_at, a.specialty, a.practitioner, a.location, a.reason, a.to_prepare, a.reminder_minutes, a.notes_after, a.care_plan_id, l.id AS link_id
+        FROM appointment_link l JOIN appointment a ON a.id = l.appointment_id
+        WHERE l.document_id = ${documentId} AND l.profile_id = ${profileId} AND a.deleted_at IS NULL ORDER BY a.starts_at DESC`,
+    );
+    return rows.map((r) => ({ ...toRow(r), linkId: r.link_id }));
+  }
+
   async function link(actor: Actor, profileId: string, appointmentId: string, target: { documentId?: string; labResultId?: string }): Promise<boolean> {
     const docId = target.documentId && UUID.test(target.documentId) ? target.documentId : null;
     const labId = target.labResultId && UUID.test(target.labResultId) ? target.labResultId : null;
@@ -144,7 +156,7 @@ export function createAppointmentsService(cfg: AppointmentsConfig) {
     );
   }
 
-  return { save, list, get, remove, link, unlink };
+  return { save, list, get, remove, link, unlink, forDocument };
 }
 
 export type AppointmentsService = ReturnType<typeof createAppointmentsService>;

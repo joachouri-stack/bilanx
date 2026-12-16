@@ -1,16 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getAnalyte } from '@bilanx/domain';
+import { formatLabResultFr, getAnalyte } from '@bilanx/domain';
 import { appContext, moduleAllowed } from '@/lib/server/context';
-import { documents } from '@/lib/server/auth';
-import { deleteDocumentAction, enableAutoReadingAction, reclassifyAsLabReportAction } from '@/lib/server/actions';
+import { appointments, documents } from '@/lib/server/auth';
+import { deleteDocumentAction, enableAutoReadingAction, linkDocumentToAppointmentAction, reclassifyAsLabReportAction, unlinkDocumentFromAppointmentAction } from '@/lib/server/actions';
 import { Button, ButtonLink, Card, CardHeader, Chip, PageHeader, ScrollRegion, buttonClass } from '@/components/ui';
 import { Icon } from '@/components/icon';
 import { DocumentDetailsForm, ReviewForm } from '@/components/document-forms';
 import { categoryOf, documentTitle, EXAM_LABELS, folderByCode, specialtyByCode } from '@/lib/document-categories';
 import { PrescriptionReviewForm } from '@/components/prescription-forms';
 import { ModuleForbidden } from '@/components/module-forbidden';
+import { analyteHref } from '@/lib/navigation';
 import { ShareDocument } from '@/components/share-document';
 
 export const metadata: Metadata = { title: 'Document' };
@@ -23,7 +24,14 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const sp = await searchParams;
   const view = await documents().get(ctx.user, ctx.active.access.profileId, id);
   if (!view) notFound();
-  const { document: doc, job, drafts, medicationDrafts } = view;
+  const { document: doc, job, drafts, medicationDrafts, duplicates, results } = view;
+  // Rendez-vous liés et rendez-vous proposés pour l'association (si le droit Rendez-vous le permet).
+  const canAppt = moduleAllowed(ctx.active, 'appointments');
+  const [linkedAppts, apptList] = canAppt
+    ? await Promise.all([appointments().forDocument(ctx.user, ctx.active.access.profileId, id), appointments().list(ctx.user, ctx.active.access.profileId)])
+    : [[], { upcoming: [], past: [] }];
+  const linkable = [...apptList.upcoming, ...apptList.past].filter((a) => !linkedAppts.some((l) => l.id === a.id)).slice(0, 40);
+  const fmtAppt = (d: Date) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Paris' }).format(d);
   const isPrescription = doc.kind === 'prescription' || medicationDrafts.length > 0;
   const pendingMeds = medicationDrafts.filter((d) => d.status === 'proposed');
   const canValidateMeds = moduleAllowed(ctx.active, 'medications', 'write') && moduleAllowed(ctx.active, 'documents', 'write');
@@ -134,6 +142,14 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           {/* Envoyer l'original : e-mail, WhatsApp, Messages, AirDrop… */}
           <div className="mb-3">
             <ShareDocument id={doc.id} title={documentTitle(doc)} pageCount={doc.page_count} />
+            <div className="mt-2 flex flex-wrap gap-2">
+              {pages.map((p) => (
+                <a key={p} href={`/api/documents/${doc.id}/pages/${p}?telecharger=1`} className={buttonClass({ variant: 'ghost', className: '!px-3' })} download>
+                  <Icon name="document" className="size-4" />
+                  Télécharger{doc.page_count > 1 ? ` la page ${p}` : ''}
+                </a>
+              ))}
+            </div>
           </div>
           {isPdf ? (
             <iframe src={`/api/documents/${doc.id}/pages/1`} title="Document original" className="h-[45vh] w-full rounded-xl border border-line bg-white lg:h-[70vh]" />
@@ -278,6 +294,94 @@ export default async function DocumentPage({ params, searchParams }: { params: P
               </ul>
             </Card>
           )}
+          {duplicates.length > 0 && (
+            <section role="status" className="rounded-2xl border border-amber bg-amber-2 p-4 text-amber">
+              <p className="font-semibold">Doublon possible : le même fichier a déjà été ajouté.</p>
+              <ul className="mt-1 text-sm">
+                {duplicates.map((d) => (
+                  <li key={d.id}>
+                    <Link href={`/documents/${d.id}`} className="underline">
+                      {d.title}
+                    </Link>{' '}
+                    · ajouté le {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeZone: 'Europe/Paris' }).format(d.uploadedAt)}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-sm">Si c’est bien le même, vous pouvez supprimer celui-ci (en bas de page) : rien n’est supprimé automatiquement.</p>
+            </section>
+          )}
+          {doc.tags.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5" aria-label="Étiquettes">
+              {doc.tags.map((t) => (
+                <li key={t}>
+                  <Link href={`/documents?etiquette=${encodeURIComponent(t.toLowerCase())}`} className="inline-flex min-h-9 items-center rounded-full border border-line px-3 text-sm font-medium text-ink-2">
+                    # {t}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          {results.length > 0 && (
+            <Card>
+              <CardHeader title="Résultats issus de ce document" />
+              <ul className="divide-y divide-line">
+                {results.map((r) => (
+                  <li key={r.id}>
+                    <Link href={analyteHref(r.analyteCode)} className="flex items-center justify-between gap-3 py-2.5 hover:text-petrol">
+                      <span>{getAnalyte(r.analyteCode)?.nameFr ?? r.analyteCode}</span>
+                      <span className="tabular font-semibold">{formatLabResultFr({ value: r.value, unit: r.unit })}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+          {canAppt && (
+            <Card>
+              <CardHeader title="Rendez-vous associés" />
+              {linkedAppts.length ? (
+                <ul className="divide-y divide-line">
+                  {linkedAppts.map((a) => (
+                    <li key={a.linkId} className="flex items-center gap-3 py-2.5">
+                      <Link href={`/rendez-vous/${a.id}`} className="min-w-0 flex-1 hover:text-petrol">
+                        <span className="block font-medium first-letter:uppercase">{[a.specialty, a.practitioner].filter(Boolean).join(' — ') || 'Rendez-vous'}</span>
+                        <span className="block text-sm text-ink-3">{fmtAppt(a.startsAt)}</span>
+                      </Link>
+                      {writable && (
+                        <form action={unlinkDocumentFromAppointmentAction}>
+                          <input type="hidden" name="linkId" value={a.linkId} />
+                          <input type="hidden" name="documentId" value={doc.id} />
+                          <button type="submit" className={buttonClass({ variant: 'ghost', className: '!px-3 text-red' })}>
+                            Retirer
+                          </button>
+                        </form>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-ink-2">Aucun rendez-vous associé.</p>
+              )}
+              {writable && linkable.length > 0 && (
+                <form action={linkDocumentToAppointmentAction} className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <input type="hidden" name="documentId" value={doc.id} />
+                  <label className="sr-only" htmlFor="rdv-a-associer">
+                    Rendez-vous à associer
+                  </label>
+                  <select id="rdv-a-associer" name="appointmentId" required className="min-h-11 w-full min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-base">
+                    {linkable.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {fmtAppt(a.startsAt)} — {[a.specialty, a.practitioner].filter(Boolean).join(' — ') || 'Rendez-vous'}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="submit" className={buttonClass({ variant: 'secondary' })}>
+                    Associer
+                  </button>
+                </form>
+              )}
+            </Card>
+          )}
           {writable && (
             <Card>
               <details open={!doc.kind_by_user && !job} className="group">
@@ -296,6 +400,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                   specialty={doc.specialty}
                   folder={doc.folder}
                   issuer={doc.issuer}
+                  tags={doc.tags}
                 />
               </details>
             </Card>

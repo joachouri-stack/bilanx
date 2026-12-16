@@ -195,7 +195,15 @@ export async function AnalyteDetail({ code, sp }: { code: string; sp: { ajout?: 
                       <span className="block font-medium">{fmt.format(r.sampledAt)}</span>
                       {/* Provenance toujours indiquée (saisie ou bilan), en petit. */}
                       <span className="block truncate text-[13px] text-ink-3">
-                        <span>{sourceLabel(r.source)}</span>
+                        {r.source === 'document' && r.documentId ? (
+                          <Link href={`/documents/${r.documentId}`} className="underline decoration-ink-3/40 underline-offset-2 hover:text-ink"
+                            aria-label={`${sourceLabel(r.source)} du ${fmt.format(r.sampledAt)} : voir le document source`}
+                          >
+                            {sourceLabel(r.source)}
+                          </Link>
+                        ) : (
+                          <span>{sourceLabel(r.source)}</span>
+                        )}
                         {[r.refLow != null || r.refHigh != null ? `réf. ${ref(r.refLow, r.refHigh)}` : null, r.note].filter(Boolean).map((t) => ` · ${t}`)}
                       </span>
                     </span>

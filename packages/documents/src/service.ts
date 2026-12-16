@@ -43,8 +43,24 @@ export interface UploadFile {
 }
 
 /** Catégories choisies par l'utilisateur (« auto » : laisser la lecture automatique décider). */
-export const DOCUMENT_CATEGORIES = ['prescription', 'lab_report', 'imaging', 'medical_report', 'other'] as const;
+export const DOCUMENT_CATEGORIES = ['prescription', 'lab_report', 'imaging', 'medical_report', 'other', 'urine_report', 'hospitalization', 'certificate', 'vaccination'] as const;
 export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
+/** Analyses (sang ou urine) : lues par le lecteur de bilans. */
+const isLab = (k: string | null | undefined) => k === 'lab_report' || k === 'urine_report';
+/** Catégories lues automatiquement (les autres sont seulement rangées). */
+const isReadable = (k: string | null | undefined) => k === 'prescription' || isLab(k);
+
+/** Étiquettes personnelles : 10 au plus, 30 caractères chacune, sans doublon (casse ignorée). */
+export function cleanTags(raw: readonly string[] | string | null | undefined): string[] {
+  const list = (Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/[,;\n]/) : []) as string[];
+  const out: string[] = [];
+  for (const t of list) {
+    const v = t.replace(/[^\p{L}\p{N} '’-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 30);
+    if (v && !out.some((x) => x.toLowerCase() === v.toLowerCase())) out.push(v);
+    if (out.length === 10) break;
+  }
+  return out;
+}
 export const EXAM_TYPES = ['irm', 'scanner', 'radio', 'echo', 'autre'] as const;
 export type ExamType = (typeof EXAM_TYPES)[number];
 /** Spécialités médicales (liste fixe, voir db/migrations/0026_document_specialty.sql). */
@@ -69,6 +85,8 @@ export interface DocumentDetails {
   specialty?: Specialty | null;
   /** Dossier de rangement (facultatif) : vitamines, mutuelle, attestation. */
   folder?: Folder | null;
+  /** Étiquettes personnelles (ex. « genou », « 2025 », « à montrer au cardiologue »). */
+  tags?: string[] | string | null;
 }
 
 export type UploadResult =
@@ -207,14 +225,17 @@ export function createDocumentsService(cfg: DocumentsConfig) {
     const isPdf = mimes.includes('application/pdf');
     if (isPdf && files.length > 1) return { ok: false, error: 'Un PDF doit être déposé seul (il contient déjà toutes ses pages).' };
 
+    const digest = sha256(Buffer.concat(files.map((f) => f.data)));
+    const tags = cleanTags(details?.tags);
+
     const dek = randomBytes(32);
     const documentId = await profiles.withProfileData(actor, profileId, 'documents', 'write', async (tx) => {
       const [doc] = await tx<{ id: string }[]>`
         INSERT INTO document (profile_id, kind, title, storage_key, dek_enc, sha256, mime_type, page_count, size_bytes, uploaded_by, uploaded_at,
-                              document_date, exam_type, specialty, folder, kind_by_user)
-        VALUES (${profileId}, ${meta.kind ?? 'unknown'}, ${meta.title ?? files[0]!.name.slice(0, 200)}, 'db', ${Buffer.alloc(0)}, ${sha256(Buffer.concat(files.map((f) => f.data)))},
+                              document_date, exam_type, specialty, folder, kind_by_user, tags)
+        VALUES (${profileId}, ${meta.kind ?? 'unknown'}, ${meta.title ?? files[0]!.name.slice(0, 200)}, 'db', ${Buffer.alloc(0)}, ${digest},
                 ${isPdf ? 'application/pdf' : mimes[0]!}, ${files.length}, ${total}, ${actor.accountId}, ${now()},
-                ${meta.date}, ${meta.examType}, ${meta.specialty}, ${meta.folder}, ${meta.kind !== null})
+                ${meta.date}, ${meta.examType}, ${meta.specialty}, ${meta.folder}, ${meta.kind !== null}, ${tags})
         RETURNING id`;
       const id = doc!.id;
       await tx`UPDATE document SET dek_enc = ${encrypt(kek, dek, id)}, storage_key = ${`db:${id}`} WHERE id = ${id}`;
@@ -228,7 +249,7 @@ export function createDocumentsService(cfg: DocumentsConfig) {
     });
 
     // Imagerie, comptes rendus, autres : simplement conservés (aucune valeur à extraire).
-    if (meta.kind && meta.kind !== 'prescription' && meta.kind !== 'lab_report') return { ok: true, documentId, status: 'stored', drafts: 0 };
+    if (meta.kind && !isReadable(meta.kind)) return { ok: true, documentId, status: 'stored', drafts: 0 };
     if (!(await hasAutoReadingConsent(actor.accountId))) return { ok: true, documentId, status: 'not_processed', drafts: 0 };
     return { ok: true, documentId, ...(await safeExtract(actor, profileId, documentId, isPdf ? 'application/pdf' : mimes[0]!, files.map((f) => f.data), meta.kind)) };
   }
@@ -271,14 +292,14 @@ export function createDocumentsService(cfg: DocumentsConfig) {
     // (sinon « METFORMINE 1000 mg » serait proposé comme un résultat).
     // Catégorie choisie par l'utilisateur : elle décide du lecteur utilisé.
     const recognized = report.drafts.filter((d) => assessDraft(d, source, now()).analyteCode).length;
-    if (hint === 'prescription' || (hint !== 'lab_report' && looksLikePrescription(text.lines) && !recognized))
+    if (hint === 'prescription' || (!isLab(hint) && looksLikePrescription(text.lines) && !recognized))
       // Un vrai bilan contient plusieurs analyses ; un mot isolé (« bandelettes de glycémie ») ne suffit pas,
       // et un document qui se présente lui-même comme une ordonnance n'est jamais signalé.
       return extractPrescription(actor, profileId, documentId, text, recognized >= LAB_WARNING_MIN && !/\bordonnance\b/i.test(source) ? recognized : 0);
 
     // Détection automatique : sans AUCUNE analyse reconnue, ce n'est pas un bilan (attestation, courrier…) :
     // aucune ligne n'est proposée et le document n'est pas reclassé.
-    if (hint !== 'lab_report' && recognized === 0) report.drafts = [];
+    if (!isLab(hint) && recognized === 0) report.drafts = [];
 
     return profiles.withProfileData(actor, profileId, 'documents', 'write', async (tx) => {
       const status = report.drafts.length ? 'to_review' : 'reviewed';
@@ -309,7 +330,8 @@ export function createDocumentsService(cfg: DocumentsConfig) {
       const guessed = report.drafts.length ? null : guessSpecialty(source);
       if (guessed) await tx`UPDATE document SET specialty = ${guessed} WHERE id = ${documentId} AND specialty IS NULL`;
       if (report.drafts.length)
-        await tx`UPDATE document SET kind = 'lab_report', issuer = COALESCE(issuer, ${report.laboratory}), document_date = COALESCE(document_date, ${report.samplingDate})
+        // Classé par la personne (ex. analyse d'urine) : la catégorie choisie est gardée.
+        await tx`UPDATE document SET kind = CASE WHEN kind_by_user THEN kind ELSE 'lab_report' END, issuer = COALESCE(issuer, ${report.laboratory}), document_date = COALESCE(document_date, ${report.samplingDate})
                  WHERE id = ${documentId}`;
       return { status: report.drafts.length ? ('to_review' as const) : text.lines.length ? ('no_values' as const) : ('no_text' as const), drafts: report.drafts.length };
     });
@@ -354,7 +376,7 @@ export function createDocumentsService(cfg: DocumentsConfig) {
       tx<{ kind: string; kind_by_user: boolean }[]>`SELECT kind, kind_by_user FROM document WHERE id = ${documentId} AND profile_id = ${profileId}`,
     );
     const hint = d?.kind_by_user ? (d.kind as DocumentCategory) : null;
-    if (hint && hint !== 'prescription' && hint !== 'lab_report') return { status: 'stored' as const, drafts: 0 };
+    if (hint && !isReadable(hint)) return { status: 'stored' as const, drafts: 0 };
     const mime = files[0]!.mime === 'application/pdf' ? 'application/pdf' : (files[0]!.mime as AcceptedMime);
     return safeExtract(actor, profileId, documentId, mime, files.map((f) => f.data), hint);
   }
@@ -392,8 +414,8 @@ export function createDocumentsService(cfg: DocumentsConfig) {
   // ───────────────────────── Consultation ─────────────────────────
   async function list(actor: Actor, profileId: string) {
     return profiles.withProfileData(actor, profileId, 'documents', 'read', (tx) =>
-      tx<{ id: string; title: string; kind: string; exam_type: ExamType | null; specialty: Specialty | null; folder: Folder | null; mime_type: string; page_count: number; uploaded_at: Date; document_date: string | null; issuer: string | null; job_status: string | null; pending: number }[]>`
-        SELECT d.id, d.title, d.kind, d.exam_type, d.specialty, d.folder, d.mime_type, d.page_count, d.uploaded_at, to_char(d.document_date, 'YYYY-MM-DD') AS document_date, d.issuer,
+      tx<{ id: string; title: string; kind: string; exam_type: ExamType | null; specialty: Specialty | null; folder: Folder | null; tags: string[]; sha256: Buffer; mime_type: string; page_count: number; uploaded_at: Date; document_date: string | null; issuer: string | null; job_status: string | null; pending: number }[]>`
+        SELECT d.id, d.title, d.kind, d.exam_type, d.specialty, d.folder, d.tags, d.sha256, d.mime_type, d.page_count, d.uploaded_at, to_char(d.document_date, 'YYYY-MM-DD') AS document_date, d.issuer,
                j.status AS job_status,
                (SELECT count(*)::int FROM extracted_value_draft v WHERE v.job_id = j.id AND v.status = 'proposed')
                  + (SELECT count(*)::int FROM medication_draft m WHERE m.job_id = j.id AND m.status = 'proposed') AS pending
@@ -407,10 +429,17 @@ export function createDocumentsService(cfg: DocumentsConfig) {
   async function get(actor: Actor, profileId: string, documentId: string) {
     if (!/^[0-9a-f-]{36}$/i.test(documentId)) return null;
     return profiles.withProfileData(actor, profileId, 'documents', 'read', async (tx) => {
-      const [doc] = await tx<{ id: string; title: string; kind: string; exam_type: ExamType | null; specialty: Specialty | null; folder: Folder | null; kind_by_user: boolean; mime_type: string; page_count: number; uploaded_at: Date; document_date: string | null; issuer: string | null }[]>`
-        SELECT id, title, kind, exam_type, specialty, folder, kind_by_user, mime_type, page_count, uploaded_at, to_char(document_date, 'YYYY-MM-DD') AS document_date, issuer
+      const [doc] = await tx<{ id: string; title: string; kind: string; exam_type: ExamType | null; specialty: Specialty | null; folder: Folder | null; tags: string[]; kind_by_user: boolean; mime_type: string; page_count: number; uploaded_at: Date; document_date: string | null; issuer: string | null }[]>`
+        SELECT id, title, kind, exam_type, specialty, folder, tags, kind_by_user, mime_type, page_count, uploaded_at, to_char(document_date, 'YYYY-MM-DD') AS document_date, issuer
         FROM document WHERE id = ${documentId} AND profile_id = ${profileId} AND deleted_at IS NULL`;
       if (!doc) return null;
+      // Doublons possibles : le même fichier (mêmes octets) déposé plusieurs fois sur ce profil.
+      const duplicates = await tx<{ id: string; title: string; uploaded_at: Date }[]>`
+        SELECT o.id, o.title, o.uploaded_at FROM document o JOIN document d ON d.id = ${documentId}
+        WHERE o.profile_id = ${profileId} AND o.sha256 = d.sha256 AND o.id <> d.id AND o.deleted_at IS NULL ORDER BY o.uploaded_at`;
+      // Résultats d'analyses issus de ce document (visibles seulement avec le droit Analyses : RLS).
+      const results = await tx<{ id: string; analyte_code: string; value: string; unit: string; sampled_at: Date }[]>`
+        SELECT id, analyte_code, value::text, unit, sampled_at FROM lab_result WHERE document_id = ${documentId} AND profile_id = ${profileId} ORDER BY sampled_at, analyte_code`;
       const [job] = await tx<{ id: string; status: string; method: string | null; detected_lab: string | null; detected_sampling_date: string | null; warnings: unknown; error: string | null }[]>`
         SELECT id, status, method, detected_lab, to_char(detected_sampling_date, 'YYYY-MM-DD') AS detected_sampling_date, warnings, error
         FROM extraction_job WHERE document_id = ${documentId} ORDER BY created_at DESC LIMIT 1`;
@@ -462,7 +491,8 @@ export function createDocumentsService(cfg: DocumentsConfig) {
             medicationId: d.medication_id,
           }))
         : [];
-      return { document: doc, job: job ?? null, drafts, medicationDrafts };
+      return { document: doc, job: job ?? null, drafts, medicationDrafts, duplicates: duplicates.map((x) => ({ id: x.id, title: x.title, uploadedAt: x.uploaded_at })),
+        results: results.map((r) => ({ id: r.id, analyteCode: r.analyte_code, value: Number(r.value), unit: r.unit, sampledAt: r.sampled_at })) };
     });
   }
 
@@ -475,7 +505,8 @@ export function createDocumentsService(cfg: DocumentsConfig) {
     const issuer = details.issuer?.trim().slice(0, 120) || null;
     const rows = await profiles.withProfileData(actor, profileId, 'documents', 'write', (tx) =>
       tx`UPDATE document SET kind = ${meta.kind}, kind_by_user = true, title = COALESCE(${meta.title}, title), document_date = ${meta.date},
-                             exam_type = ${meta.examType}, specialty = ${meta.specialty}, folder = ${meta.folder}, issuer = ${issuer}
+                             exam_type = ${meta.examType}, specialty = ${meta.specialty}, folder = ${meta.folder}, issuer = ${issuer},
+                             tags = CASE WHEN ${details.tags === undefined} THEN tags ELSE ${cleanTags(details.tags)}::text[] END
          WHERE id = ${documentId} AND profile_id = ${profileId} AND deleted_at IS NULL RETURNING id`,
     );
     return rows.length ? { ok: true } : { ok: false, error: 'Document introuvable.' };

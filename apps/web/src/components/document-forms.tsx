@@ -99,6 +99,12 @@ function DetailsFields({
           ))}
         </select>
       </label>
+      <label className="flex flex-col gap-1 text-sm font-medium">
+        <span>
+          Étiquettes <span className="font-normal text-ink-3">(facultatif, séparées par des virgules)</span>
+        </span>
+        <input name="tags" maxLength={300} defaultValue={values.tags} placeholder="ex. genou, 2025" className={field} />
+      </label>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
           <span>
@@ -134,7 +140,9 @@ export function DocumentDetailsForm({
   specialty,
   folder,
   issuer,
+  tags = [],
 }: {
+  tags?: string[];
   documentId: string;
   today: string;
   kind: string;
@@ -161,6 +169,7 @@ export function DocumentDetailsForm({
           examType: examType ?? 'irm',
           specialty: specialty ?? '',
           folder: folder ?? '',
+          tags: tags.join(', '),
         }}
         allowAuto={false}
       />
@@ -190,6 +199,9 @@ interface TypeChoice {
 }
 
 const TONE: Record<string, string> = {
+  indigo: 'bg-indigo-2 text-indigo',
+  red: 'bg-red-2 text-red',
+  violet: 'bg-violet-2 text-violet',
   amber: 'bg-amber-2 text-amber',
   petrol: 'bg-petrol-2 text-petrol',
   glucose: 'bg-glucose-2 text-glucose',
@@ -203,6 +215,10 @@ const TYPE_CHOICES: TypeChoice[] = [
   { key: 'analyses', label: 'Bilan sanguin', icon: 'flask', tone: 'petrol', kind: 'lab_report', medical: true },
   { key: 'imagerie', label: 'Imagerie', icon: 'imaging', tone: 'glucose', kind: 'imaging', medical: true },
   { key: 'comptes-rendus', label: 'Compte rendu', icon: 'document', tone: 'sage', kind: 'medical_report', medical: true },
+  { key: 'urines', label: 'Analyse d’urine', icon: 'drop', tone: 'indigo', kind: 'urine_report', medical: true },
+  { key: 'hospitalisations', label: 'Hospitalisation', icon: 'hospital', tone: 'red', kind: 'hospitalization', medical: true },
+  { key: 'certificats', label: 'Certificat médical', icon: 'certificate', tone: 'violet', kind: 'certificate', medical: true },
+  { key: 'vaccinations', label: 'Vaccination', icon: 'syringe', tone: 'rose', kind: 'vaccination', medical: true },
   { key: 'mutuelle', label: 'Mutuelle', icon: 'shield', tone: 'petrol', kind: 'other', folder: 'mutuelle', medical: false },
   { key: 'attestation', label: 'Attestation', icon: 'certificate', tone: 'neutral', kind: 'other', folder: 'attestation', medical: false },
   { key: 'autre', label: 'Autre', icon: 'folder', tone: 'neutral', kind: 'other', medical: true },
@@ -429,7 +445,7 @@ export function UploadForm({
   }, [initialFiles]);
   const pick =
     'flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-2xl bg-surface-2 p-3 text-center transition hover:bg-line active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-petrol';
-  const reads = !type || type.kind === '' || type.kind === 'prescription' || type.kind === 'lab_report';
+  const reads = !type || type.kind === '' || type.kind === 'prescription' || type.kind === 'lab_report' || type.kind === 'urine_report';
   const showSpec = !type || type.medical;
   const specInfo = showSpec && spec ? SPECIALTIES.find((s) => s.code === spec) : undefined;
   const typeFolder = type && type.kind !== '' ? (type.folder ? FOLDERS.find((f) => f.code === type.folder)?.title : DOC_CATEGORIES.find((c) => c.kind === type.kind)?.label) : null;
@@ -547,10 +563,10 @@ export function UploadForm({
       </section>
 
       {/* 4. Facultatif */}
-      <details className="group rounded-2xl border border-line" open={!!(state.values?.title || state.values?.date)}>
+      <details className="group rounded-2xl border border-line" open={!!(state.values?.title || state.values?.date || state.values?.tags)}>
         <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-3 text-sm font-medium text-ink-2 [&::-webkit-details-marker]:hidden">
           <Icon name="plus" className="size-4" />
-          <span className="flex-1">Titre et date (facultatif)</span>
+          <span className="flex-1">Titre, date et étiquettes (facultatif)</span>
           <Icon name="chevronDown" className="size-4 transition-transform group-open:rotate-180" />
         </summary>
         <div className="grid grid-cols-1 gap-3 px-3 pb-3 sm:grid-cols-2">
@@ -561,6 +577,11 @@ export function UploadForm({
           <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
             Date du document
             <input type="date" name="date" max={today} defaultValue={state.values?.date} className={field} />
+          </label>
+          <label className="flex min-w-0 flex-col gap-1 text-sm font-medium sm:col-span-2">
+            Étiquettes
+            <input name="tags" maxLength={300} defaultValue={state.values?.tags} placeholder="ex. genou, à montrer au cardiologue" className={field} />
+            <span className="font-normal text-ink-3">Séparées par des virgules : pour retrouver le document d’un appui.</span>
           </label>
         </div>
       </details>

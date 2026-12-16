@@ -29,6 +29,8 @@ export interface LabRow {
   refHigh: number | null;
   laboratory: string | null;
   source: 'document' | 'manual' | 'demo';
+  /** Document d'où vient le résultat (bilan lu puis validé), sinon null. */
+  documentId?: string | null;
 }
 
 /** Résultat chiffré (exclut les sérologies rendues seulement « positif / négatif »). */
@@ -62,8 +64,8 @@ export async function labResults(ctx: AppContext, analyteCode?: string): Promise
   }
   const profileId = ctx.active.access.profileId;
   const rows = await profiles().withProfileData(ctx.user, profileId, 'lab', 'read', (tx) =>
-    tx<{ id: string; analyte_code: string; value: string | null; unit: string; sampled_at: Date; ref_low: string | null; ref_high: string | null; laboratory: string | null; source_type: string; comparator: string | null; note: string | null; qualitative: string | null }[]>`
-      SELECT id, analyte_code, value, unit, sampled_at, ref_low, ref_high, laboratory, source_type, comparator, note, qualitative
+    tx<{ id: string; analyte_code: string; value: string | null; unit: string; sampled_at: Date; ref_low: string | null; ref_high: string | null; laboratory: string | null; source_type: string; comparator: string | null; note: string | null; qualitative: string | null; document_id: string | null }[]>`
+      SELECT id, analyte_code, value, unit, sampled_at, ref_low, ref_high, laboratory, source_type, comparator, note, qualitative, document_id
       FROM lab_result
       WHERE profile_id = ${profileId} AND deleted_at IS NULL ${analyteCode ? tx`AND analyte_code = ${analyteCode}` : tx``}
       ORDER BY sampled_at`,
@@ -77,6 +79,7 @@ export async function labResults(ctx: AppContext, analyteCode?: string): Promise
     qualitative: isLabQualitative(r.qualitative) ? r.qualitative : null,
     unit: r.unit,
     sampledAt: r.sampled_at,
+    documentId: r.document_id,
     refLow: r.ref_low === null ? null : Number(r.ref_low),
     refHigh: r.ref_high === null ? null : Number(r.ref_high),
     laboratory: r.laboratory,

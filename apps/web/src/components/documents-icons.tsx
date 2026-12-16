@@ -54,6 +54,8 @@ const THERMO = 'M10 4.5a2 2 0 0 1 4 0v9.3a4 4 0 1 1-4 0zM12 9v6.5';
 const RULER = 'M3 16.5L16.5 3l4.5 4.5L7.5 21zM7 12.5l2 2M10 9.5l2 2M13 6.5l2 2';
 /** Saturation en oxygène : poumon et « O₂ ». */
 const OXYGEN = 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM10 13a2 2 0 1 0-4 0 2 2 0 0 0 4 0zM14 11.5h2.5l-2.5 3h2.5';
+/** Hôpital (hospitalisations). */
+const HOSPITAL = 'M4 21V8l8-5 8 5v13M9 21v-5h6v5M12 8v5M9.5 10.5h5M2 21h20';
 
 const PATHS: Partial<Record<DocCategoryIcon, string>> = {
   imaging: IMAGING,
@@ -75,6 +77,7 @@ const PATHS: Partial<Record<DocCategoryIcon, string>> = {
   thermo: THERMO,
   ruler: RULER,
   oxygen: OXYGEN,
+  hospital: HOSPITAL,
   ribbon: RIBBON,
   talk: TALK,
   access: ACCESS,

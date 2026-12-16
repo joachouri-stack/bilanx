@@ -214,4 +214,22 @@ describe.skipIf(!TEST_DB)('documents et scanner de bilans (PostgreSQL, PDF et re
       tx`SELECT status FROM extracted_value_draft WHERE id = ${by('hiv_ag_ab').id}`);
     expect(hiv).toEqual({ status: 'corrected' });
   });
+
+  it('dossier médical : analyse d’urine (lue comme un bilan, catégorie gardée), étiquettes, doublons signalés sans blocage', async () => {
+    const mine = (await profiles.listProfiles(marc.accountId))[0]!.profileId;
+    const att = readFileSync(new URL('./fixtures/attestation-fictive.pdf', import.meta.url));
+    const a = await docs.upload(marc, mine, [{ name: 'urines.pdf', data: att }], { kind: 'urine_report', tags: ['Rein', ' rein ', 'Néphro !', ''] });
+    expect(a.ok).toBe(true);
+    const b = await docs.upload(marc, mine, [{ name: 'urines-bis.pdf', data: att }], { kind: 'certificate' });
+    expect(b.ok).toBe(true); // même fichier : ajouté quand même (pas de blocage)
+    const va = await docs.get(marc, mine, a.ok ? a.documentId : '');
+    expect(va!.document).toMatchObject({ kind: 'urine_report', tags: ['Rein', 'Néphro'] });
+    expect(va!.duplicates.map((d) => d.id)).toContain(b.ok ? b.documentId : ''); // (et l'attestation déjà déposée plus haut)
+    // Étiquettes modifiées au classement ; absentes de la requête → conservées.
+    expect(await docs.updateDetails(marc, mine, a.ok ? a.documentId : '', { kind: 'urine_report', tags: 'rein, 2026' })).toEqual({ ok: true });
+    expect((await docs.get(marc, mine, a.ok ? a.documentId : ''))!.document.tags).toEqual(['rein', '2026']);
+    expect(await docs.updateDetails(marc, mine, a.ok ? a.documentId : '', { kind: 'urine_report', title: 'Urines' })).toEqual({ ok: true });
+    expect((await docs.get(marc, mine, a.ok ? a.documentId : ''))!.document.tags).toEqual(['rein', '2026']);
+    expect((await docs.list(marc, mine)).find((d) => d.id === (a.ok ? a.documentId : ''))?.tags).toEqual(['rein', '2026']);
+  });
 });

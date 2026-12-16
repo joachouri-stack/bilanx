@@ -11,7 +11,7 @@
 | 2 | Architecture et navigation (menu par catégories, garde de l'accueil, modèle « mesures ») | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 3 | Indicateurs de santé (tension, fréquence cardiaque, IMC, tour de taille, SpO2, température…) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 4 | Traitements et suivi quotidien (stock, renouvellement, effets indésirables, sommeil, nutrition, hydratation, journal) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
-| 5 | Dossier médical et analyses (recherche, étiquettes, doublons, nouvelles catégories) | à faire |
+| 5 | Dossier médical et analyses (recherche, étiquettes, doublons, nouvelles catégories) | ✅ terminée sur la branche de travail, en attente de validation |
 | 6 | Agenda et prévention (suivis réguliers → espace Prévention, vaccinations, dépistages) | à faire |
 | 7 | Intelligence artificielle (locale d'abord ; externe seulement après décision HDS/consentement) | à faire |
 | 8 | Rapports et intégrations (périodes, CSV, sources, synchronisations) | à faire |
@@ -119,15 +119,14 @@ Légende : ✅ existe · 🟡 partiel · ❌ manque
 - ✅ 58 analyses au catalogue (HbA1c, glycémie à jeun, cholestérol, HDL, LDL, triglycérides, créatinine, DFG,
   vitamines D/B12, fer, ferritine, magnésium, NFS, plaquettes, bilan hépatique, TSH, sérologies…), références du
   laboratoire, évolution, graphique, document source, lecture automatique des bilans avec validation
-- 🟡 Albuminurie (rapport albumine/créatinine urinaire) et T4 libre à vérifier/ajouter au catalogue
+- ✅ (phase 5) T4 libre, T3 libre, rapport albumine/créatinine urinaire et microalbuminurie ajoutés au catalogue
 - Architecture déjà évolutive : ajouter une analyse = une ligne de catalogue + une migration additive.
 
 ### Dossier médical (documents)
 - ✅ Import PDF/images, photo (bouton ＋), dossiers par type et par spécialité, sous-dossiers, prévisualisation,
   partage (feuille de partage du téléphone), lecture automatique, association aux rendez-vous et aux analyses
-- 🟡 Catégories : manquent analyses urinaires, hospitalisations, certificats, vaccinations (à ajouter comme types)
-- ❌ Recherche plein texte, filtres combinés, étiquettes personnalisées, détection des doublons (l'empreinte SHA-256
-  est déjà enregistrée : détection simple à ajouter), export groupé
+- ✅ (phase 5) Catégories analyses d'urine, hospitalisations, certificats médicaux, vaccinations
+- ✅ (phase 5) Recherche, étiquettes personnalisées, détection des doublons (non bloquante), téléchargement, export ZIP
 
 ### Agenda médical
 - ✅ Rendez-vous passés/à venir, motif, à préparer, notes après consultation, documents et résultats associés,
@@ -264,6 +263,31 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 ---
 
 ## 9. Journal des phases
+
+### Phase 5 — Dossier médical et analyses (16/12/2026)
+Commit sur la branche de travail (en attente de validation).
+
+| Élément | Résultat |
+|---|---|
+| Nouveaux types de documents | ✅ analyse d'urine (lecture automatique possible, comme un bilan sanguin, avec validation), hospitalisation, certificat médical, vaccination ; chacun a sa catégorie dans `/documents` ; les documents existants gardent leur classement |
+| Étiquettes | ✅ jusqu'à 10 par document, saisies à l'import ou dans « Classement » ; pastilles cliquables → filtre `?etiquette=` |
+| Recherche | ✅ titre, émetteur, étiquettes, type, spécialité, examen, dossier, date (sans accents ni majuscules) |
+| Doublons | ✅ même fichier (empreinte SHA-256 déjà enregistrée) : bandeau « N doublons possibles », pastille, lien vers l'autre exemplaire ; **rien n'est bloqué ni supprimé automatiquement** |
+| Téléchargement / export | ✅ « Télécharger » sur chaque page (nom lisible) ; « Exporter (ZIP) » des documents affichés (mêmes filtres ; 300 documents / 250 Mo max) ; refusé sans session |
+| Document ↔ analyses | ✅ « Résultats issus de ce document » sur la fiche ; dans l'historique d'une analyse, « Bilan sanguin » mène au document source |
+| Document ↔ rendez-vous | ✅ associer / retirer un rendez-vous depuis la fiche du document (la liaison existait côté rendez-vous) |
+| Catalogue d'analyses | ✅ T4 libre, T3 libre, rapport albumine/créatinine urinaire, microalbuminurie |
+
+**Migration** (additive, retour arrière dans le fichier) : `0046_dossier_medical.sql` (4 types de documents,
+colonne `tags` + index, 4 analyses au catalogue).
+
+**Tests** : unitaires tous verts (dont étiquettes, doublons, résultats et rendez-vous liés d'un document) ; nouveau
+scénario de bout en bout `dossier-medical` (13 étapes) + étape « document source » dans `documents` ; garde de
+l'accueil : inchangé.
+
+**Décisions** : les doublons sont signalés et non refusés (un nouvel envoi volontaire reste possible) ; les
+hospitalisations, certificats et vaccinations ne sont jamais lus automatiquement ; la vaccination est rangée ici
+comme document, le suivi des rappels viendra en phase 6 (Prévention).
 
 ### Phase 4 — Traitements et suivi quotidien (16/12/2026)
 Commits sur la branche de travail : `c027276` (journal de santé), `fbb7e19` (sommeil, nutrition et eau),

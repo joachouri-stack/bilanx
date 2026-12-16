@@ -23,6 +23,7 @@ export type DocCategoryIcon =
   | 'thermo'
   | 'ruler'
   | 'oxygen'
+  | 'hospital'
   | 'ribbon'
   | 'talk'
   | 'access'
@@ -34,7 +35,7 @@ export type DocCategoryIcon =
 export interface DocCategory {
   key: string;
   /** Catégorie enregistrée à l'import. */
-  kind: 'prescription' | 'lab_report' | 'imaging' | 'medical_report' | 'other';
+  kind: 'prescription' | 'lab_report' | 'imaging' | 'medical_report' | 'other' | 'urine_report' | 'hospitalization' | 'certificate' | 'vaccination';
   /** Valeurs de `document.kind` rangées dans cette catégorie. */
   kinds: string[];
   label: string;
@@ -48,9 +49,13 @@ export interface DocCategory {
 
 export const DOC_CATEGORIES: DocCategory[] = [
   { key: 'ordonnances', kind: 'prescription', kinds: ['prescription'], label: 'Ordonnances', single: 'Ordonnance', svg: 'prescription', icon: '💊', hint: 'Médicaments, soins, examens prescrits' },
-  { key: 'analyses', kind: 'lab_report', kinds: ['lab_report'], label: 'Bilans sanguins', single: 'Bilan sanguin', svg: 'flask', icon: '🧪', hint: 'Prises de sang, analyses d’urine' },
+  { key: 'analyses', kind: 'lab_report', kinds: ['lab_report'], label: 'Bilans sanguins', single: 'Bilan sanguin', svg: 'flask', icon: '🧪', hint: 'Prises de sang' },
+  { key: 'urines', kind: 'urine_report', kinds: ['urine_report'], label: 'Analyses d’urine', single: 'Analyse d’urine', svg: 'drop', icon: '🧪', hint: 'ECBU, microalbuminurie' },
   { key: 'imagerie', kind: 'imaging', kinds: ['imaging'], label: 'Imagerie', single: 'Imagerie', svg: 'imaging', icon: '🩻', hint: 'IRM, scanner, radio, échographie' },
-  { key: 'comptes-rendus', kind: 'medical_report', kinds: ['medical_report', 'letter', 'exam_result'], label: 'Comptes rendus', single: 'Compte rendu', svg: 'document', icon: '📝', hint: 'Consultations, hospitalisations, courriers' },
+  { key: 'comptes-rendus', kind: 'medical_report', kinds: ['medical_report', 'letter', 'exam_result'], label: 'Comptes rendus', single: 'Compte rendu', svg: 'document', icon: '📝', hint: 'Consultations, courriers' },
+  { key: 'hospitalisations', kind: 'hospitalization', kinds: ['hospitalization'], label: 'Hospitalisations', single: 'Hospitalisation', svg: 'hospital', icon: '🏥', hint: 'Comptes rendus d’hospitalisation, sorties' },
+  { key: 'certificats', kind: 'certificate', kinds: ['certificate'], label: 'Certificats médicaux', single: 'Certificat médical', svg: 'certificate', icon: '📄', hint: 'Certificats, arrêts' },
+  { key: 'vaccinations', kind: 'vaccination', kinds: ['vaccination'], label: 'Vaccinations', single: 'Vaccination', svg: 'syringe', icon: '💉', hint: 'Carnet, attestations de vaccination' },
   { key: 'autres', kind: 'other', kinds: ['other', 'unknown'], label: 'Autres', single: 'Document', svg: 'folder', icon: '📁', hint: 'Tout le reste' },
 ];
 

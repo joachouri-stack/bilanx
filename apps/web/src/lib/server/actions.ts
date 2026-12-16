@@ -363,7 +363,7 @@ export async function uploadDocumentAction(_: FormState, fd: FormData): Promise<
   if (ctx.active.kind !== 'real') return { errors: { form: 'Choisissez votre profil (ou celui d’un proche) : le profil de démonstration est en lecture seule.' } };
   const files = fd.getAll('files').filter((f): f is File => f instanceof File && f.size > 0);
   const payload = await Promise.all(files.map(async (f) => ({ name: f.name || 'document', data: Buffer.from(await f.arrayBuffer()) })));
-  const values = { kind: str(fd, 'kind'), title: str(fd, 'title'), date: str(fd, 'date'), examType: str(fd, 'examType'), specialty: str(fd, 'specialty'), folder: str(fd, 'folder') };
+  const values = { kind: str(fd, 'kind'), title: str(fd, 'title'), date: str(fd, 'date'), examType: str(fd, 'examType'), specialty: str(fd, 'specialty'), folder: str(fd, 'folder'), tags: str(fd, 'tags') };
   const details = {
     kind: (values.kind || null) as DocumentCategory | null,
     title: values.title || null,
@@ -371,6 +371,7 @@ export async function uploadDocumentAction(_: FormState, fd: FormData): Promise<
     examType: (values.examType || null) as ExamType | null,
     specialty: (values.specialty || null) as Specialty | null,
     folder: (values.folder || null) as Folder | null,
+    tags: values.tags,
   };
   let r;
   try {
@@ -400,6 +401,7 @@ export async function updateDocumentDetailsAction(_: FormState, fd: FormData): P
       specialty: (str(fd, 'specialty') || null) as Specialty | null,
       folder: (str(fd, 'folder') || null) as Folder | null,
       issuer: str(fd, 'issuer') || null,
+      tags: fd.has('tags') ? str(fd, 'tags') : undefined,
     });
     if (!r.ok) return { errors: { form: r.error } };
   } catch (e) {
@@ -1414,4 +1416,19 @@ export async function removeEffectAction(fd: FormData): Promise<void> {
   const med = str(fd, 'medicationId');
   if (ctx.active.kind === 'real') await medications().removeEffect(ctx.user, ctx.active.access.profileId, str(fd, 'id'));
   redirect(med ? `/medicaments/${med}#effets` : '/medicaments');
+}
+
+
+// ───────────────────────── Dossier médical : associations ─────────────────────────
+export async function linkDocumentToAppointmentAction(fd: FormData): Promise<void> {
+  const ctx = await appContext();
+  const doc = str(fd, 'documentId');
+  if (ctx.active.kind === 'real') await appointments().link(ctx.user, ctx.active.access.profileId, str(fd, 'appointmentId'), { documentId: doc });
+  redirect(`/documents/${doc}`);
+}
+
+export async function unlinkDocumentFromAppointmentAction(fd: FormData): Promise<void> {
+  const ctx = await appContext();
+  if (ctx.active.kind === 'real') await appointments().unlink(ctx.user, ctx.active.access.profileId, str(fd, 'linkId'));
+  redirect(`/documents/${str(fd, 'documentId')}`);
 }
