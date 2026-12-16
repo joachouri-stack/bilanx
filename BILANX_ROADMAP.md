@@ -13,7 +13,7 @@
 | 4 | Traitements et suivi quotidien (stock, renouvellement, effets indésirables, sommeil, nutrition, hydratation, journal) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 5 | Dossier médical et analyses (recherche, étiquettes, doublons, nouvelles catégories) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 6 | Agenda et prévention (suivis réguliers → espace Prévention, vaccinations, dépistages) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
-| 7 | Intelligence artificielle (locale d'abord ; externe seulement après décision HDS/consentement) | ✅ terminée, en attente de validation |
+| 7 | Intelligence artificielle (locale d'abord ; externe seulement après décision HDS/consentement) | ✅ terminée, validée, envoyée sur `main` (redéploiement à faire) |
 | 8 | Rapports et intégrations (périodes, CSV, sources, synchronisations) | à faire |
 | 9 | Audit final (tests, sécurité, performance, accueil identique) | à faire |
 
@@ -266,7 +266,7 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 ## 9. Journal des phases
 
 ### Phase 7 — Comprendre mes données (16/12/2026)
-En attente de validation.
+Commit `0892657`. Validée et envoyée sur `main` le 16/12/2026.
 
 Aucune donnée n'est envoyée à un service d'IA extérieur : tout est calculé par BILANX sur le serveur, sans modèle
 de langage. Aucun diagnostic, aucune recommandation de traitement ; les seuls repères sont les valeurs de référence
