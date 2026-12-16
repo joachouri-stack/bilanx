@@ -285,7 +285,7 @@ imprimées par le laboratoire.
 **Migration** : aucune.
 
 **Tests** : unitaires (glossaire complet, corrélation de Spearman, seuil de jours, formulation prudente) ; nouveau
-scénario de bout en bout `comprendre` (7 étapes : menu, glossaire, encart, synthèse, croisements avec données
+scénario de bout en bout `comprendre` (7 étapes ; suite complète 30 scénarios / 335 étapes : menu, glossaire, encart, synthèse, croisements avec données
 insuffisantes puis lien observé, préparation de rendez-vous, téléphone 390 px sombre) ; pages ajoutées au contrôle
 d'accessibilité ; garde de l'accueil : inchangé.
 
