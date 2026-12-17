@@ -128,8 +128,10 @@ export function AppShell({
           <AccountBox user={user} />
           <ProfileSwitcher key={activeId} profiles={profiles} active={active} />
           <nav aria-label="Navigation principale" className="mt-4">
-            <Favorites items={main} isActive={isActive} />
-            <NavGroups main={main} account={account} isActive={isActive} />
+            <MenuSearch items={[...main, ...account]} isActive={isActive}>
+              <Favorites items={main} isActive={isActive} />
+              <NavGroups main={main} account={account} isActive={isActive} />
+            </MenuSearch>
           </nav>
           <p className="mt-6 px-3 text-[11px] leading-snug text-ink-3">{DISCLAIMER}</p>
         </aside>
@@ -207,17 +209,33 @@ export function AppShell({
       </Sheet>
 
       <Sheet open={sheet === 'menu'} onClose={closeSheet} title="Menu" id="menu-complet">
-        <Favorites items={main} isActive={isActive} onNavigate={closeSheet} large />
-        <ProfileList profiles={profiles} active={active} />
-        <nav aria-label="Rubriques" className="mt-4">
-          <NavGroups main={main} account={account} isActive={isActive} onNavigate={closeSheet} large />
-        </nav>
-        <div className="mt-5 border-t border-line pt-4">
+        <button
+          type="button"
+          onClick={() => setSheet('profile')}
+          aria-haspopup="dialog"
+          className="mb-3 flex min-h-16 w-full items-center gap-3 rounded-2xl bg-surface-2 px-3 py-2.5 text-left transition active:scale-[0.99]"
+        >
+          <Avatar p={active} size="lg" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-semibold">
+              {active.name} {active.isDemo && <span className="rounded-full bg-amber-2 px-1.5 py-px text-[10px] font-medium text-amber">démo</span>}
+            </span>
+            <span className="block text-[13px] text-ink-3">{profiles.length > 1 ? 'Changer de profil' : 'Profil affiché'}</span>
+          </span>
+          <Icon name="chevronRight" className="size-5 shrink-0 text-ink-3" />
+        </button>
+        <MenuSearch items={[...main, ...account]} isActive={isActive} onNavigate={closeSheet} large>
+          <Favorites items={main} isActive={isActive} onNavigate={closeSheet} large />
+          <nav aria-label="Rubriques">
+            <NavGroups main={main} account={account} isActive={isActive} onNavigate={closeSheet} large />
+          </nav>
+        </MenuSearch>
+        <div className="mt-5">
           <p className="mb-2 truncate px-1 text-[13px] text-ink-3">Connecté : {user.email}</p>
           <form action={signOutAction}>
             <button
               type="submit"
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface px-5 font-medium text-red hover:bg-red-2"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-surface-2 px-5 font-medium text-red hover:bg-red-2"
             >
               <Icon name="logout" />
               Se déconnecter
@@ -259,10 +277,10 @@ function initials(name: string): string {
     .toUpperCase();
 }
 
-function Avatar({ p }: { p: ShellProfile }) {
+function Avatar({ p, size = 'md' }: { p: ShellProfile; size?: 'md' | 'lg' }) {
   return (
     <span
-      className={`grid size-8 shrink-0 place-items-center rounded-full text-[13px] font-semibold text-on-accent ${p.isDemo ? 'bg-amber' : 'bg-petrol'}`}
+      className={`grid shrink-0 place-items-center rounded-full font-semibold text-on-accent ${size === 'lg' ? 'size-11 text-[16px]' : 'size-8 text-[13px]'} ${p.isDemo ? 'bg-amber' : 'bg-petrol'}`}
       aria-hidden
     >
       {initials(p.name)}
@@ -351,21 +369,38 @@ function ProfileSwitcher({ profiles, active }: { profiles: ShellProfile[]; activ
 }
 
 /** Favoris par défaut : en haut du menu (modifiables, mémorisés sur l'appareil). */
-const DEFAULT_FAVORITES = ['/documents', '/rendez-vous', '/rapports'];
+const DEFAULT_FAVORITES = ['/medicaments', '/rendez-vous', '/documents', '/rapports'];
 const FAVORITES_KEY = 'bilanx_favoris';
-const MAX_FAVORITES = 6;
-const FAV_TONE: Record<string, string> = {
-  '/documents': 'bg-rose-2 text-rose',
-  '/ordonnances': 'bg-amber-2 text-amber',
-  '/rendez-vous': 'bg-violet-2 text-violet',
-  '/contacts': 'bg-sage-2 text-sage',
-  '/rapports': 'bg-petrol-2 text-petrol',
-  '/glycemie': 'bg-glucose-2 text-glucose',
-  '/analyses': 'bg-petrol-2 text-petrol',
-  '/activite': 'bg-sage-2 text-sage',
-  '/salle-de-sport': 'bg-sage-2 text-sage',
-  '/poids': 'bg-indigo-2 text-indigo',
+const MAX_FAVORITES = 8;
+/** Couleur de chaque rubrique (icônes du menu, favoris). */
+const SECTION_COLOR: Record<string, string> = {
+  indicateurs: '#5b8de6',
+  activite: '#4f9f70',
+  traitements: '#2f97a9',
+  quotidien: '#8e72d9',
+  dossier: '#d9863b',
+  agenda: '#d9668f',
+  comprendre: '#6f79d6',
+  rapports: '#de6450',
+  compte: '#6b7d82',
+  accueil: '#13697a',
 };
+const colorOf = (n: NavItem) => SECTION_COLOR[n.section ?? (n.group === 'account' ? 'compte' : 'accueil')]!;
+
+/** Icône du menu : carré arrondi coloré (dégradé de la couleur de la rubrique), icône blanche. */
+function NavIcon({ item, size = 'md', round = false }: { item: NavItem; size?: 'sm' | 'md' | 'xl'; round?: boolean }) {
+  const c = colorOf(item);
+  const dim = size === 'xl' ? 'size-[52px]' : size === 'md' ? 'size-8' : 'size-7';
+  return (
+    <span
+      aria-hidden
+      className={`grid shrink-0 place-items-center text-white shadow-sm ${dim} ${round ? 'rounded-full' : size === 'sm' ? 'rounded-lg' : 'rounded-[10px]'}`}
+      style={{ background: `linear-gradient(145deg, ${c}, ${c}c8)` }}
+    >
+      <Icon name={item.icon} className={size === 'xl' ? 'size-6' : 'size-[17px]'} strokeWidth={2} />
+    </span>
+  );
+}
 
 function readFavorites(): string[] {
   try {
@@ -397,7 +432,7 @@ function useFavorites(): [string[], (next: string[]) => void] {
   return [fav, save];
 }
 
-/** Favoris en haut du menu : grandes tuiles colorées ; « Modifier » permet d'en ajouter ou d'en retirer (6 au plus). */
+/** Favoris en haut du menu : grandes tuiles colorées ; « Modifier » permet d'en ajouter ou d'en retirer (8 au plus). */
 function Favorites({ items, isActive, onNavigate, large = false }: { items: NavItem[]; isActive: (h: string) => boolean; onNavigate?: () => void; large?: boolean }) {
   const [fav, save] = useFavorites();
   const [editing, setEditing] = useState(false);
@@ -407,7 +442,7 @@ function Favorites({ items, isActive, onNavigate, large = false }: { items: NavI
   return (
     <section aria-labelledby={large ? 'favoris-menu' : 'favoris-cote'} className="mb-4">
       <div className="mb-2 flex items-center justify-between px-1">
-        <h2 id={large ? 'favoris-menu' : 'favoris-cote'} className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-ink-3">
+        <h2 id={large ? 'favoris-menu' : 'favoris-cote'} className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-3">
           <Icon name="star" className="size-3.5" />
           Favoris
         </h2>
@@ -429,7 +464,7 @@ function Favorites({ items, isActive, onNavigate, large = false }: { items: NavI
                   onClick={() => toggle(n.href)}
                   className="flex min-h-11 w-full items-center gap-3 rounded-xl px-2.5 text-left font-medium text-ink-2 hover:bg-surface-2 disabled:opacity-50"
                 >
-                  <Icon name={n.icon} className="size-5 shrink-0" />
+                  <NavIcon item={n} size="sm" />
                   <span className="flex-1">{n.label}</span>
                   <svg viewBox="0 0 24 24" className={`size-5 shrink-0 ${on ? 'fill-amber text-amber' : 'fill-none text-ink-3'}`} stroke="currentColor" strokeWidth={1.7} strokeLinejoin="round" aria-hidden>
                     <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z" />
@@ -451,30 +486,26 @@ function Favorites({ items, isActive, onNavigate, large = false }: { items: NavI
                 aria-current={isActive(n.href) ? 'page' : undefined}
                 className={`flex min-h-11 items-center gap-3 rounded-xl px-2 font-medium transition-colors ${isActive(n.href) ? 'bg-petrol-2 text-petrol' : 'text-ink hover:bg-surface-2'}`}
               >
-                <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${FAV_TONE[n.href] ?? 'bg-surface-2 text-ink-2'}`} aria-hidden>
-                  <Icon name={n.icon} className="size-[18px]" />
-                </span>
+                <NavIcon item={n} size="sm" />
                 <span className="min-w-0 flex-1 py-1 leading-tight">{n.label}</span>
               </Link>
             </li>
           ))}
         </ul>
       ) : shown.length ? (
-        <ul className="grid grid-cols-3 gap-2">
+        <ul className="grid grid-cols-4 gap-x-1 gap-y-3">
           {shown.map((n) => (
             <li key={n.href} className="min-w-0">
               <Link
                 href={n.href}
                 onClick={onNavigate}
                 aria-current={isActive(n.href) ? 'page' : undefined}
-                className={`flex h-full flex-col items-center justify-center gap-1.5 rounded-2xl border p-2 text-center text-[13px] font-semibold leading-tight transition active:scale-[0.97] ${large ? 'min-h-24' : 'min-h-20'} ${
-                  isActive(n.href) ? 'border-petrol bg-petrol-2' : 'border-line bg-surface hover:bg-surface-2'
-                }`}
+                className="flex flex-col items-center gap-1.5 rounded-2xl py-1 text-center text-[12px] font-medium leading-tight text-ink-2 transition active:scale-95"
               >
-                <span className={`grid size-10 place-items-center rounded-xl ${FAV_TONE[n.href] ?? 'bg-surface-2 text-ink-2'}`} aria-hidden>
-                  <Icon name={n.icon} className="size-5" />
+                <span className={`rounded-full ${isActive(n.href) ? 'ring-2 ring-petrol ring-offset-2 ring-offset-surface' : ''}`}>
+                  <NavIcon item={n} size="xl" round />
                 </span>
-                <span className="line-clamp-2 w-full break-words">{n.label}</span>
+                <span className="line-clamp-2 w-full break-words">{n.label.length <= 14 ? n.label : n.short}</span>
               </Link>
             </li>
           ))}
@@ -551,20 +582,18 @@ function NavGroups({
   const [collapsed, setCollapsed] = useCollapsed();
   const link = (n: NavItem) => <NavLink key={n.href} item={n} active={isActive(n.href)} onNavigate={onNavigate} large={large} />;
   const loose = main.filter((n) => !n.section);
+  // Téléphone : chaque rubrique dans un panneau arrondi (style Réglages), liens séparés par un filet.
+  const panel = large ? 'flex flex-col rounded-2xl bg-surface-2 px-1 [&>a:not(:last-child)]:border-b [&>a:not(:last-child)]:border-line' : 'flex flex-col gap-0.5';
   return (
     <div className="flex flex-col gap-0.5">
-      {loose.map(link)}
+      {loose.length > 0 && <div className={panel}>{loose.map(link)}</div>}
       {NAV_SECTIONS.map((sec) => {
         const items = main.filter((n) => n.section === sec.key);
         if (!items.length) return null;
         const hasActive = items.some((n) => isActive(n.href));
         const open = hasActive || !collapsed.has(sec.key);
         return (
-          <details
-            key={sec.key}
-            open={open}
-            className="group/sec mt-2"
-          >
+          <details key={sec.key} open={open} className={`group/sec ${large ? 'mt-3' : 'mt-2'}`}>
             <summary
               // Mémorisé au moment de l'appui : l'événement « toggle » du navigateur arrive plus tard (il se
               // perd si le menu du téléphone se ferme aussitôt, et il est aussi émis à l'affichage). Hors
@@ -574,17 +603,19 @@ function NavGroups({
                 if (!hasActive) e.preventDefault();
                 setCollapsed(sec.key, !willOpen);
               }}
-              className={`flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-[12px] font-semibold uppercase tracking-wider text-ink-3 hover:text-ink-2 [&::-webkit-details-marker]:hidden ${large ? 'min-h-11' : 'min-h-9'}`}
+              className={`flex cursor-pointer list-none items-center gap-2 rounded-lg font-semibold text-ink-3 hover:text-ink-2 [&::-webkit-details-marker]:hidden ${
+                large ? 'min-h-10 px-1.5 text-[13px]' : 'min-h-9 px-3 text-[12px] uppercase tracking-wider'
+              }`}
             >
               <span className="flex-1">{sec.label}</span>
               <Icon name="chevronDown" className="size-4 transition-transform group-open/sec:rotate-180" />
             </summary>
-            <div className="flex flex-col gap-0.5">{items.map(link)}</div>
+            <div className={panel}>{items.map(link)}</div>
           </details>
         );
       })}
-      <hr className="mx-1 my-2.5 border-line" />
-      {account.map(link)}
+      {large ? <p className="mt-3 min-h-10 px-1.5 pt-2.5 text-[13px] font-semibold text-ink-3">Compte</p> : <hr className="mx-1 my-2.5 border-line" />}
+      <div className={panel}>{account.map(link)}</div>
     </div>
   );
 }
@@ -595,15 +626,89 @@ function NavLink({ item, active, onNavigate, large }: { item: NavItem; active: b
       href={item.href}
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
-      className={`flex items-center gap-3 rounded-xl px-3 font-medium transition-colors ${large ? 'min-h-12' : 'min-h-11'} ${
-        active ? 'bg-petrol-2 text-petrol' : 'text-ink-2 hover:bg-surface-2'
+      className={`flex items-center gap-3 font-medium transition-colors ${large ? 'min-h-12 rounded-xl px-2' : 'min-h-11 rounded-xl px-2'} ${
+        active ? 'bg-petrol-2 text-petrol' : large ? 'text-ink hover:bg-surface' : 'text-ink-2 hover:bg-surface-2'
       }`}
     >
-      <Icon name={item.icon} className="size-5 shrink-0" />
+      <NavIcon item={item} size={large ? 'md' : 'sm'} />
       <span className="flex-1">{item.label}</span>
       <LinkPending />
       {item.status === 'planned' && <span className="text-[10px] font-normal text-ink-3">bientôt</span>}
+      {large && <Icon name="chevronRight" className="size-4 shrink-0 text-ink-3" />}
     </Link>
+  );
+}
+
+/** Mots-clés de recherche en plus du libellé (« ordo », « rdv », « prise de sang »…). */
+const SEARCH_WORDS: Record<string, string> = {
+  '/tableau-de-bord': 'accueil tableau de bord résumé',
+  '/glycemie': 'sucre diabète capteur libre dexcom glucose',
+  '/hba1c': 'hémoglobine glyquée',
+  '/poids': 'imc balance kilos',
+  '/indicateurs': 'tension cholestérol mesures',
+  '/activite': 'pas marche podomètre',
+  '/salle-de-sport': 'musculation séance gym',
+  '/medicaments': 'traitement pharmacie comprimés prises stock',
+  '/traitements': 'injection stylo seringue insuline',
+  '/journal': 'douleur humeur fatigue énergie',
+  '/sommeil': 'nuit dormir',
+  '/nutrition': 'repas eau hydratation alimentation',
+  '/documents': 'scanner pdf photo fichiers',
+  '/ordonnances': 'ordo prescription',
+  '/analyses': 'prise de sang bilan biologie laboratoire résultats',
+  '/rendez-vous': 'rdv médecin agenda',
+  '/rendez-vous#mes-suivis': 'contrôle ophtalmo dentiste rappel',
+  '/prevention': 'vaccin dépistage',
+  '/contacts': 'médecin téléphone e-mail adresse',
+  '/synthese': 'résumé consultation',
+  '/croisements': 'corrélations',
+  '/glossaire': 'définitions lexique',
+  '/rapports': 'pdf partager médecin export',
+  '/sources': 'intégrations apple santé raccourci import',
+  '/identifiants': 'mot de passe clés',
+  '/famille': 'profils proches aidant',
+  '/parametres': 'compte réglages notifications rgpd',
+};
+const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Recherche dans le menu : remplace favoris et rubriques par les résultats tant qu'un mot est saisi. */
+function MenuSearch({ items, isActive, onNavigate, large = false, children }: { items: NavItem[]; isActive: (h: string) => boolean; onNavigate?: () => void; large?: boolean; children: React.ReactNode }) {
+  const [q, setQ] = useState('');
+  const words = fold(q).split(/\s+/).filter(Boolean);
+  const sectionLabel = (n: NavItem) => NAV_SECTIONS.find((x) => x.key === n.section)?.label ?? '';
+  const found = words.length ? items.filter((n) => words.every((w) => fold(`${n.label} ${n.short} ${sectionLabel(n)} ${SEARCH_WORDS[n.href] ?? ''}`).includes(w))) : [];
+  return (
+    <>
+      <label className={`relative block ${large ? 'mb-4' : 'mb-3'}`}>
+        <span className="sr-only">Rechercher une page</span>
+        <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 size-[18px] -translate-y-1/2 text-ink-3" />
+        <input
+          type="search"
+          id={large ? 'recherche-menu' : 'recherche-cote'}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Rechercher une page"
+          autoComplete="off"
+          enterKeyHint="search"
+          className={`w-full rounded-xl bg-surface-2 pl-10 pr-3 text-base outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-petrol ${large ? 'min-h-11' : 'min-h-10 text-sm'}`}
+        />
+      </label>
+      {words.length ? (
+        found.length ? (
+          <ul aria-label="Résultats" className={large ? 'flex flex-col rounded-2xl bg-surface-2 px-1' : 'flex flex-col gap-0.5'}>
+            {found.map((n) => (
+              <li key={n.href} className={large ? 'border-b border-line last:border-0' : ''}>
+                <NavLink item={n} active={isActive(n.href)} onNavigate={onNavigate} large={large} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="px-1 text-sm text-ink-3">Aucune page ne correspond à « {q} ».</p>
+        )
+      ) : (
+        children
+      )}
+    </>
   );
 }
 
