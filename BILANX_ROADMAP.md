@@ -265,6 +265,14 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 
 ## 9. Journal des phases
 
+### Correction : pas affichés à 0 (17/12/2026)
+Symptôme : 3 jours à 0 pas. Commit `0812c80`. Validé et envoyé sur `main` le 17/12/2026.
+- Cause : le raccourci iPhone envoyait une valeur vide (Santé illisible : iPhone verrouillé, filtre « Source » sans
+  résultat ou accès retiré), enregistrée comme 0.
+- Correction : une valeur vide n'est plus enregistrée (donnée absente ≠ zéro) ; la réponse explique quoi vérifier.
+  Un 0 chiffré reste enregistré ; les 0 déjà en base ne sont pas modifiés (aucune suppression).
+- Tests : `activite`, `sources`, `accueil` verts.
+
 ### Correction : erreur au changement de profil (17/12/2026)
 Symptôme : « Un problème est survenu » en passant de Jean-Paul à Johane. Commits `5e0b81d`, `6e016ed`. Validé et envoyé sur `main` le 17/12/2026.
 - Cause : page ouverte avant un redéploiement → action serveur de l'ancienne version, inconnue du nouveau serveur.
