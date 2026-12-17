@@ -28,6 +28,7 @@ describe('liens directs', () => {
   });
   it('écrire : mailto avec l’adresse', () => {
     expect(mailtoHref('c.martin@exemple.fr')).toBe('mailto:c.martin@exemple.fr');
+    expect(mailtoHref('c.martin@exemple.fr', { subject: 'Résultats', body: 'Bonjour,\nCi-joint.' })).toBe('mailto:c.martin@exemple.fr?subject=R%C3%A9sultats&body=Bonjour%2C%0ACi-joint.');
   });
   it('itinéraire : adresse encodée pour Google Maps, Plans et Waze', () => {
     const l = mapsLinks('12 rue de la Paix,\n75002 Paris');

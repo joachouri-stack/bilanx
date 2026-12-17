@@ -46,6 +46,8 @@ export const ICONS = {
   /** Temps dans la cible : cible. */
   target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12.01V12',
   /** Médicament : gélule. */
+  /** Recherche : loupe. */
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
   pill: 'M10.5 20.5a5 5 0 0 1-7-7l7-7a5 5 0 0 1 7 7zM7 10l7 7',
   /** Insuline : seringue. */
   syringe: 'M17 3l4 4M19 5l-3.5 3.5M13 5.5l5.5 5.5M15.8 8.2l-8.3 8.3-3.5.5.5-3.5 8.3-8.3M4.5 19.5L3 21M9.5 11.5l1.5 1.5M12 9l1.5 1.5',

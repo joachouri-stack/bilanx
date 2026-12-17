@@ -1,13 +1,11 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import { contactInitials, contactName } from '@bilanx/domain';
 import { appContext, moduleAllowed } from '@/lib/server/context';
 import { contacts } from '@/lib/server/auth';
 import { EmptyState, Meta, PageHeader } from '@/components/ui';
 import { Icon } from '@/components/icon';
 import { Disclosure } from '@/components/disclosure';
 import { ContactForm } from '@/components/contact-form';
-import { ContactQuickActions } from '@/components/contact-actions';
+import { ContactList } from '@/components/contact-list';
 import { ModuleForbidden } from '@/components/module-forbidden';
 
 export const metadata: Metadata = { title: 'Contacts' };
@@ -43,38 +41,32 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
       )}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px] xl:items-start">
         <div className="flex min-w-0 flex-col gap-4">
-          {list.length === 0 ? (
-            <section className={`${card} p-6 text-center`}>
-              <span className="mx-auto grid size-14 place-items-center rounded-full bg-sage-2 text-sage" aria-hidden>
+          <section className="relative overflow-hidden rounded-[22px] p-5 text-white shadow-[var(--shadow-card)]" style={{ background: 'linear-gradient(135deg,#0c4a56,#13697a 55%,#1f5fa6)' }}>
+            <span aria-hidden className="pointer-events-none absolute -right-8 -top-10 size-40 rounded-full bg-white/10" />
+            <div className="relative flex items-center gap-4">
+              <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/15 backdrop-blur" aria-hidden>
                 <Icon name="contact" className="size-7" />
               </span>
-              <p className="mt-3 font-semibold">Aucun contact pour l’instant</p>
+              <div className="min-w-0 flex-1">
+                <p className="text-[28px] font-bold leading-none tabular-nums">{list.length}</p>
+                <p className="mt-1 text-sm text-white/85">{list.length > 1 ? 'professionnels de santé' : 'professionnel de santé'}</p>
+              </div>
+              {canWrite && (
+                <a href="#nouveau-contact" className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-[#0c4a56] transition active:scale-95">
+                  <Icon name="plus" className="size-4" /> Ajouter
+                </a>
+              )}
+            </div>
+          </section>
+          {list.length === 0 ? (
+            <section className={`${card} p-6 text-center`}>
+              <p className="font-semibold">Aucun contact pour l’instant</p>
               {canWrite && <p className="mt-1 text-sm text-ink-2">Ajoutez votre médecin, votre kiné, votre laboratoire… puis appelez, écrivez ou lancez le GPS en un toucher.</p>}
             </section>
           ) : (
-            <section aria-label="Liste des contacts" className={`${card} p-2 sm:p-3`}>
-              <ul className="divide-y divide-line">
-                {list.map((c) => {
-                  const n = contactName(c);
-                  return (
-                    <li key={c.id} className="flex items-center gap-2 py-1">
-                      <Link href={`/contacts/${c.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-2 transition hover:bg-surface-2 active:scale-[0.99]">
-                        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-sage-2 text-[15px] font-semibold text-sage" aria-hidden>
-                          {contactInitials(c)}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-semibold">{n}</span>
-                          {c.specialty && <span className="block truncate text-sm text-ink-2">{c.specialty}</span>}
-                        </span>
-                      </Link>
-                      <ContactQuickActions c={c} name={n} />
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
+            <ContactList list={list} />
           )}
-          {list.length > 0 && <Meta>Touchez un bouton pour appeler, écrire un e-mail ou lancer l’itinéraire dans votre GPS.</Meta>}
+          {list.length > 0 && <Meta>Touchez un bouton pour appeler, écrire un e-mail ou lancer l’itinéraire. Ouvrez un contact pour lui envoyer des documents.</Meta>}
         </div>
 
         {canWrite && (

@@ -55,7 +55,7 @@ export function ContactDetails({ c }: { c: ContactRow }) {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[13px] text-ink-3">Écrire un e-mail</span>
-              <span className="block break-all text-[17px] font-semibold">{c.email}</span>
+              <span className="block truncate text-[17px] font-semibold">{c.email}</span>
             </span>
             <Icon name="chevronRight" className="size-5 shrink-0 text-ink-3" />
           </a>

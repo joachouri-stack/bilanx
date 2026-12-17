@@ -88,8 +88,9 @@ export function telHref(phone: string): string {
 }
 
 /** Lien « écrire » : ouvre l'application Mail avec le destinataire rempli. */
-export function mailtoHref(email: string): string {
-  return `mailto:${encodeURIComponent(email.trim()).replace(/%40/g, '@')}`;
+export function mailtoHref(email: string, opts: { subject?: string; body?: string } = {}): string {
+  const q = [opts.subject?.trim() && `subject=${encodeURIComponent(opts.subject.trim())}`, opts.body?.trim() && `body=${encodeURIComponent(opts.body.replace(/\r\n/g, '\n'))}`].filter(Boolean);
+  return `mailto:${encodeURIComponent(email.trim()).replace(/%40/g, '@')}${q.length ? `?${q.join('&')}` : ''}`;
 }
 
 /** Itinéraires vers l'adresse : Google Maps (tous téléphones), Plans d'Apple (iPhone) et Waze. */
