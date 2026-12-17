@@ -8,6 +8,7 @@ import {
   computeGlucoseStats,
   dayBounds,
   formatLocalDate,
+  gaugePosition,
   getAnalyte,
   gymMonthStats,
   gymStreak,
@@ -37,6 +38,8 @@ import { gymHistory } from './gym-data';
 import { weightAround, weightRange } from './weight-data';
 
 const DAY = 86_400_000;
+/** Ordre d'affichage des tubes de la carte « Mes analyses » (analyses de carences courantes d'abord). */
+const TUBE_PRIORITY = ['ferritin', 'vitamin_d_25oh', 'vitamin_b12', 'folate', 'iron_serum', 'magnesium', 'zinc', 'hemoglobin', 'calcium', 'potassium', 'tsh', 'ldl'];
 /** Mêmes seuils que la page Glycémie (vue sur plusieurs jours). */
 export const GLUCOSE_TARGETS = { veryLow: 54, low: 70, high: 180, veryHigh: 250 };
 
@@ -216,6 +219,8 @@ export interface DashboardData {
   hba1c: Hba1cPoint[];
   /** Dernier résultat de chaque analyse (hors HbA1c) en dehors des valeurs de référence. */
   watch: NumericLabRow[];
+  /** Carte « Mes analyses » (tubes) : dernière valeur des analyses ayant des valeurs de référence (6 au plus). */
+  tubes: NumericLabRow[];
   /** Dernière tension artérielle enregistrée (null sans mesure : jamais un zéro). */
   bloodPressure: VitalRow | null;
   today_: TodaySummary | null;
@@ -452,6 +457,28 @@ export async function dashboardData(ctx: AppContext, now = new Date()): Promise<
     return st === 'below' || st === 'above';
   });
 
+  // « Mes analyses » : dernier résultat chiffré de chaque analyse ayant des valeurs de référence du laboratoire
+  // (hors HbA1c, qui a sa propre carte). D'abord ceux en dehors des références, puis les analyses de carences
+  // courantes, puis les plus récentes. Une analyse jamais faite n'apparaît pas (jamais de zéro inventé).
+  const outside = (r: NumericLabRow) => {
+    const st = referenceStatus(r.value, { low: r.refLow, high: r.refHigh });
+    return st === 'below' || st === 'above';
+  };
+  const prio = (code: string) => {
+    const i = TUBE_PRIORITY.indexOf(code);
+    return i < 0 ? TUBE_PRIORITY.length : i;
+  };
+  const tubes = [...latestByAnalyte.values()]
+    .filter(isNumericLab)
+    .filter((r) => r.analyteCode !== 'hba1c' && !!getAnalyte(r.analyteCode) && gaugePosition(r.value, { low: r.refLow, high: r.refHigh }) !== null)
+    .sort(
+      (a, b) =>
+        Number(outside(b)) - Number(outside(a)) ||
+        prio(a.analyteCode) - prio(b.analyteCode) ||
+        b.sampledAt.getTime() - a.sampledAt.getTime(),
+    )
+    .slice(0, 6);
+
   // « Aujourd'hui » : seulement si le profil a des médicaments en cours ou des insulines.
   const hasMeds = medsNow.current.length > 0;
   const hasInsulin = products.length > 0 || doses.length > 0;
@@ -555,6 +582,7 @@ export async function dashboardData(ctx: AppContext, now = new Date()): Promise<
     labsCount: labs.length,
     hba1c,
     watch,
+    tubes,
     bloodPressure: vitalsLatest?.blood_pressure ?? null,
     today_: todaySummary,
     appointments: appointmentsSummary,

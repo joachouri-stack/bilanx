@@ -10,6 +10,7 @@ import {
   formatHba1c,
   formatLocalDate,
   formatNumberFr,
+  gaugePosition,
   getAnalyte,
   hba1cPercentToMmolMol,
   localDateOf,
@@ -20,7 +21,7 @@ import { GLUCOSE_CONTEXTS } from '@bilanx/domain';
 import { DEMO_TIMEZONE } from '@/lib/demo-data';
 import { DOC_SHORTCUTS, type DocShortcut } from '@/lib/document-categories';
 import { DocIcon } from '@/components/documents-icons';
-import type { DashboardDocs, GymSummary, Hba1cPoint, AppointmentsSummary, MeterSummary, SensorSummary, StepsSummary, TodaySummary } from '@/lib/server/dashboard-data';
+import type { DashboardDocs, GymSummary, Hba1cPoint, AppointmentsSummary, MeterSummary, SensorSummary, StepsSummary } from '@/lib/server/dashboard-data';
 import { toggleGymAction } from '@/lib/server/actions';
 import { GymSubmit } from '@/components/gym-forms';
 import { GYM_WEEKDAYS_SHORT, gymDayLong, gymMonthName, gymPlural, gymRemainingLabel, gymWeekSentence } from '@/components/gym-shared';
@@ -492,46 +493,91 @@ export function Hba1cCard({ points, unit, canWrite }: { points: Hba1cPoint[]; un
   );
 }
 
-/* ------------------------------------------------------------------ Aujourd'hui */
+/* ------------------------------------------------------------------ Mes analyses (tubes) */
 
-function TodayRow({ href, icon, title, children }: { href: string; icon: 'pill' | 'syringe'; title: string; children: React.ReactNode }) {
+const TUBE_TONE = {
+  below: { text: 'text-amber', fill: 'from-amber/70 to-amber', label: 'Bas' },
+  within: { text: 'text-sage', fill: 'from-sage/70 to-sage', label: 'Normal' },
+  above: { text: 'text-red', fill: 'from-red/70 to-red', label: 'Haut' },
+} as const;
+
+/** Tube couché : la zone verte pointillée = valeurs de référence du laboratoire ; le liquide = position du résultat. */
+function LabTube({ r }: { r: NumericLabRow }) {
+  const g = gaugePosition(r.value, { low: r.refLow, high: r.refHigh });
+  if (!g || g.status === 'unknown') return null;
+  const tone = TUBE_TONE[g.status];
+  const zoneLeft = r.refLow !== null ? 30 : 0;
+  const zoneRight = r.refHigh !== null ? 70 : 100;
   return (
-    <li>
-      <Link href={href} className="-mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 py-2 hover:bg-surface-2">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-2">
-          <Icon name={icon} className="size-5" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-medium">{title}</span>
-          <span className="block text-sm text-ink-2">{children}</span>
-        </span>
-        <Icon name="chevronRight" className="size-5 text-ink-3" />
-      </Link>
-    </li>
+    <span aria-hidden className="relative block h-5 overflow-hidden rounded-r-full border-2 border-l-0 border-[#4a6369] bg-white/[0.03]">
+      <span className="absolute inset-y-0 border-x-[1.5px] border-dashed border-sage/80 bg-sage/10" style={{ left: `${zoneLeft}%`, width: `${zoneRight - zoneLeft}%` }} />
+      <span className={`absolute inset-y-0 left-0 rounded-r-full bg-gradient-to-r ${tone.fill}`} style={{ width: `${Math.round(g.position * 100)}%` }}>
+        <span className="absolute left-1.5 right-2 top-[3px] h-[3px] rounded-full bg-white/30" />
+      </span>
+      <span className="absolute -inset-y-0.5 left-0 w-[5px] rounded-sm bg-[#4a6369]" />
+    </span>
   );
 }
 
-export function TodayCard({ data }: { data: TodaySummary }) {
+/** Carte « Mes analyses » : dernière valeur connue des analyses ayant des valeurs de référence, en tubes. */
+export function LabTubesCard({ tubes, now }: { tubes: NumericLabRow[]; now: Date }) {
+  const month = (d: Date) =>
+    new Intl.DateTimeFormat('fr-FR', { timeZone: DEMO_TIMEZONE, day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) })
+      .format(d)
+      .replace('.', '');
+  const latest = tubes.reduce((m, r) => (r.sampledAt > m ? r.sampledAt : m), tubes[0]!.sampledAt);
   return (
-    <Card accent="sage">
-      <CardHeader title="Aujourd’hui" icon="pill" iconTone="sage" />
+    <Card accent="petrol">
+      <CardHeader
+        title="Mes analyses"
+        icon="flask"
+        iconTone="petrol"
+        action={
+          <Link href="/analyses" className="inline-flex min-h-11 items-center font-medium text-petrol hover:underline">
+            Tout voir
+          </Link>
+        }
+      />
+      <Meta className="-mt-2 mb-1">Dernières valeurs · bilan le plus récent du {month(latest)}</Meta>
       <ul className="divide-y divide-line">
-        {data.meds && (
-          <TodayRow href="/medicaments#prises" icon="pill" title="Médicaments">
-            {data.meds.planned === 0
-              ? 'Aucune prise prévue aujourd’hui.'
-              : `${data.meds.taken}/${data.meds.planned} ${data.meds.planned > 1 ? 'prises notées' : 'prise notée'}`}
-            {data.meds.next && ` · prochaine à ${data.meds.next.time.replace(':', ' h ')}`}
-          </TodayRow>
-        )}
-        {data.insulin && (
-          <TodayRow href="/traitements#injection" icon="syringe" title="Insuline">
-            {data.insulin.count === 0
-              ? 'Aucune injection notée aujourd’hui.'
-              : `${plural(data.insulin.count, 'injection notée', 'injections notées')} · ${formatNumberFr(data.insulin.total)} U au total`}
-          </TodayRow>
-        )}
+        {tubes.map((r) => {
+          const a = getAnalyte(r.analyteCode)!;
+          const g = gaugePosition(r.value, { low: r.refLow, high: r.refHigh });
+          if (!g || g.status === 'unknown') return null;
+          const tone = TUBE_TONE[g.status];
+          const ref =
+            r.refLow !== null && r.refHigh !== null
+              ? `${formatNumberFr(r.refLow)} à ${formatNumberFr(r.refHigh)}`
+              : r.refHigh !== null
+                ? `moins de ${formatNumberFr(r.refHigh)}`
+                : `plus de ${formatNumberFr(r.refLow ?? 0)}`;
+          return (
+            <li key={r.analyteCode}>
+              <Link
+                href={analyteHref(r.analyteCode)}
+                aria-label={`${a.nameFr} : ${formatNumberFr(r.value)} ${r.unit}, ${tone.label.toLowerCase()} (référence ${ref}), le ${month(r.sampledAt)}`}
+                className="-mx-2 grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)_4rem] items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-surface-2"
+              >
+                <span className="min-w-0 leading-tight">
+                  <span className="block truncate text-[15px] font-medium">{a.nameFr.replace(/\s*\(.*\)$/, '')}</span>
+                  <span className="block truncate text-xs text-ink-3">
+                    {r.unit} · {month(r.sampledAt)}
+                  </span>
+                </span>
+                <LabTube r={r} />
+                <span className={`text-right leading-tight ${tone.text}`}>
+                  <strong className="tabular block text-[15px]">{formatNumberFr(r.value)}</strong>
+                  <span className="block text-xs font-medium">{tone.label}</span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
+      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-3">
+        <span>Pointillés verts : valeurs de référence du laboratoire.</span>
+        <span>Indicatif : à interpréter avec votre médecin.</span>
+      </p>
     </Card>
   );
 }

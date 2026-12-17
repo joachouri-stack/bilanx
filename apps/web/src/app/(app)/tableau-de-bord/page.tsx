@@ -16,7 +16,7 @@ import {
   GymCard,
   Hba1cCard,
   StepsCard,
-  TodayCard,
+  LabTubesCard,
   WatchCard,
 } from '@/components/dashboard-cards';
 
@@ -217,7 +217,7 @@ export default async function DashboardPage() {
         {data.showLab && data.watch.length > 0 && <WatchCard watch={data.watch} />}
         {data.showLab && <Hba1cCard points={data.hba1c} unit={A1C} canWrite={canWrite('lab')} />}
         {data.weight && <WeightCard weight={data.weight} canWrite={canWrite('activity')} isDemo={isDemo} />}
-        {data.today_ && <TodayCard data={data.today_} />}
+        {data.showLab && data.tubes.length > 0 && <LabTubesCard tubes={data.tubes} now={now} />}
         {data.appointments && <AppointmentCard data={data.appointments} now={now} />}
       </div>
 
