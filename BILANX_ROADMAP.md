@@ -265,6 +265,12 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 
 ## 9. Journal des phases
 
+### Correction : lenteurs (audit performance) (17/12/2026)
+Symptôme : boutons et changements de page lents. Commit `adc1fca`. Validé et envoyé sur `main` le 17/12/2026.
+- Lectures : le journal d'accès ne bloque plus toutes les lectures (verrou retiré des lectures ; lecture journalisée au plus une fois par minute et par module, écritures toujours journalisées).
+- RLS : droits évalués une fois par requête et non par ligne (migration 0049 additive, sans modification de données ; cloisonnement vérifié par tests). Formateurs de fuseau horaire mis en cache.
+- Mesures (1 an de données) : accueil 1281 → 316 ms, glycémie 90 j 1393 → 267 ms, PDF 1 an 2480 → 423 ms, CSV 1 an 2230 → 277 ms. Tests 406/406, e2e 35/35.
+
 ### Menu : profil, recherche et favoris (17/12/2026)
 Demande : menu plus moderne ; 4 maquettes proposées, maquette C retenue avec recherche et favoris. Commit `2d4b093`. Validé et envoyé sur `main` le 17/12/2026.
 - Téléphone : carte du profil en haut, recherche de page (libellés + mots courants), favoris en ronds colorés (4 par défaut, 8 au plus), rubriques en panneaux arrondis avec une couleur par rubrique, toujours repliables.
