@@ -24,6 +24,7 @@ export * from './vitals';
 export * from './stats';
 export * from './sleep';
 export * from './medication-stock';
+export * from './pharmacy-pickup';
 export * from './vaccination';
 export * from './glossary';
 export * from './correlation';

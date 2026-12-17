@@ -7,7 +7,7 @@ import type { AppContext } from './context';
 
 /** Traitements du profil affiché (fictifs pour le profil de démonstration). */
 export async function medicationList(ctx: AppContext): Promise<{ current: MedicationRow[]; past: MedicationRow[] }> {
-  if (ctx.active.kind !== 'real') return { current: DEMO_MEDICATIONS.map((m) => ({ ...m, stockUnits: null, stockOn: null, renewAlertDays: 7 })), past: [] };
+  if (ctx.active.kind !== 'real') return { current: DEMO_MEDICATIONS.map((m) => ({ ...m, stockUnits: null, stockOn: null, renewAlertDays: 7, pickup: null })), past: [] };
   return medications().list(ctx.user, ctx.active.access.profileId);
 }
 

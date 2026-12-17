@@ -9,12 +9,15 @@ import {
   formatLocalDate,
   localDateOf,
   parseLocalDate,
+  parsePickupPlan,
   plannedFor,
   validateMedication,
   type Adherence,
   type LocalDate,
   type MedicationErrors,
   type MedicationInput,
+  type PickupPlan,
+  type PickupUnit,
   type ScheduleSlot,
 } from '@bilanx/domain';
 import type { Actor, ProfilesService } from '@bilanx/profiles';
@@ -45,6 +48,8 @@ export interface MedicationRow {
   stockUnits: number | null;
   stockOn: string | null;
   renewAlertDays: number;
+  /** Récupération à la pharmacie : première date et fréquence (null si non suivie). */
+  pickup: PickupPlan | null;
 }
 
 export interface AdverseEffectRow {
@@ -86,9 +91,12 @@ type Row = {
   stock_units: string | null;
   stock_on: string | null;
   renew_alert_days: number;
+  pickup_first: string | null;
+  pickup_every: number | null;
+  pickup_unit: PickupUnit | null;
 };
 const COLS =
-  'id, name, strength, posology_text, schedule, start_date::text, end_date::text, prescriber, status, stopped_on::text, stop_reason, replaces_id, created_at, document_id, stock_units, stock_on::text, renew_alert_days';
+  'id, name, strength, posology_text, schedule, start_date::text, end_date::text, prescriber, status, stopped_on::text, stop_reason, replaces_id, created_at, document_id, stock_units, stock_on::text, renew_alert_days, pickup_first::text, pickup_every, pickup_unit';
 const toRow = (r: Row): MedicationRow => ({
   id: r.id,
   name: r.name,
@@ -107,6 +115,7 @@ const toRow = (r: Row): MedicationRow => ({
   stockUnits: r.stock_units === null ? null : Number(r.stock_units),
   stockOn: r.stock_on,
   renewAlertDays: r.renew_alert_days,
+  pickup: r.pickup_first && r.pickup_every && r.pickup_unit ? { first: r.pickup_first, every: r.pickup_every, unit: r.pickup_unit } : null,
 });
 
 /**
@@ -219,7 +228,8 @@ export function createMedicationsService(cfg: MedicationsConfig) {
                 'manual', ${actor.accountId}, ${now()}, ${actor.accountId}, ${now()}, ${id})
         RETURNING id`;
       // Même boîte, nouvelle posologie : le stock compté et le délai d'alerte suivent la nouvelle version.
-      await tx`UPDATE medication n SET stock_units = o.stock_units, stock_on = o.stock_on, renew_alert_days = o.renew_alert_days
+      await tx`UPDATE medication n SET stock_units = o.stock_units, stock_on = o.stock_on, renew_alert_days = o.renew_alert_days,
+           pickup_first = o.pickup_first, pickup_every = o.pickup_every, pickup_unit = o.pickup_unit
                FROM medication o WHERE n.id = ${r!.id} AND o.id = ${id}`;
       return { ok: true as const, id: r!.id };
     });
@@ -238,6 +248,19 @@ export function createMedicationsService(cfg: MedicationsConfig) {
          WHERE id = ${id} AND profile_id = ${profileId} AND deleted_at IS NULL RETURNING id`,
     );
     return r.length ? { ok: true } : { ok: false, error: 'Traitement introuvable.' };
+  }
+
+  /** Récupération à la pharmacie : première date et fréquence ; date vide = plus de suivi. */
+  async function setPickup(actor: Actor, profileId: string, id: string, first: string, choice: string): Promise<{ ok: true; plan: PickupPlan | null } | { ok: false; error: string }> {
+    if (!UUID.test(id)) return { ok: false, error: 'Traitement introuvable.' };
+    const parsed = parsePickupPlan(first, choice);
+    if (!parsed.ok) return parsed;
+    const p = parsed.plan;
+    const r = await P.withProfileData(actor, profileId, 'medications', 'write', (tx) =>
+      tx`UPDATE medication SET pickup_first = ${p?.first ?? null}, pickup_every = ${p?.every ?? null}, pickup_unit = ${p?.unit ?? null}, updated_at = ${now()}
+         WHERE id = ${id} AND profile_id = ${profileId} AND deleted_at IS NULL RETURNING id`,
+    );
+    return r.length ? { ok: true, plan: p } : { ok: false, error: 'Traitement introuvable.' };
   }
 
   /** Effets indésirables déclarés (les plus récents d'abord), pour un médicament ou pour tout le profil. */
@@ -380,7 +403,7 @@ export function createMedicationsService(cfg: MedicationsConfig) {
     });
   }
 
-  return { list, get, save, change, stop, remove, day, record, followUp, followUpRange, setStock, effects, addEffect, removeEffect };
+  return { list, get, save, change, stop, remove, day, record, followUp, followUpRange, setStock, setPickup, effects, addEffect, removeEffect };
 }
 
 export type MedicationsService = ReturnType<typeof createMedicationsService>;

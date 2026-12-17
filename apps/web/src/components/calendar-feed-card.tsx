@@ -27,7 +27,7 @@ export function CalendarFeedCard({ current, canUse }: { current: { details: bool
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-ink-2">
-        Vos rendez-vous, échéances de suivis et rappels de vaccin apparaissent dans l’agenda de votre téléphone et se mettent à jour tout seuls (toutes les quelques
+        Vos rendez-vous, échéances de suivis, rappels de vaccin et récupérations à la pharmacie apparaissent dans l’agenda de votre téléphone et se mettent à jour tout seuls (toutes les quelques
         heures, selon l’agenda). Par défaut, les titres restent neutres (« Rendez-vous médical ») : votre agenda est souvent synchronisé chez un tiers.
       </p>
       {state.errors?.form && <Alert tone="error">{state.errors.form}</Alert>}
@@ -61,7 +61,7 @@ export function CalendarFeedCard({ current, canUse }: { current: { details: bool
         <form action={action} className="flex flex-col gap-2">
           <label className="flex min-h-11 items-center gap-3 text-sm">
             <input type="checkbox" name="details" className="size-5 accent-[var(--petrol)]" />
-            Afficher les détails (spécialité, lieu, nom du suivi ou du vaccin)
+            Afficher les détails (spécialité, lieu, nom du suivi, du vaccin ou du médicament)
           </label>
           <SubmitButton pendingLabel="Création…">{current || url ? 'Créer un nouveau lien (l’ancien ne marchera plus)' : 'Créer mon lien d’abonnement'}</SubmitButton>
         </form>

@@ -1456,6 +1456,25 @@ export async function setStockAction(_: FormState, fd: FormData): Promise<FormSt
   return { ok: true, attempt: crypto.randomUUID(), message: values.units ? 'Stock enregistré.' : 'Suivi du stock arrêté.', values };
 }
 
+export async function setPickupAction(_: FormState, fd: FormData): Promise<FormState> {
+  const ctx = await appContext();
+  const values = { first: str(fd, 'first'), every: str(fd, 'every') };
+  if (ctx.active.kind !== 'real') return { errors: { form: 'Le profil de démonstration est en lecture seule.' }, values };
+  const id = str(fd, 'id');
+  let r;
+  try {
+    r = await medications().setPickup(ctx.user, ctx.active.access.profileId, id, values.first, values.every);
+  } catch (e) {
+    if (e instanceof ForbiddenError) return { attempt: crypto.randomUUID(), errors: { form: e.message }, values };
+    throw e;
+  }
+  if (!r.ok) return { attempt: crypto.randomUUID(), errors: { form: r.error }, values };
+  revalidatePath(`/medicaments/${id}`);
+  revalidatePath('/medicaments');
+  revalidatePath('/rendez-vous');
+  return { ok: true, attempt: crypto.randomUUID(), message: r.plan ? 'Récupérations à la pharmacie enregistrées.' : 'Suivi des récupérations arrêté.', values };
+}
+
 export async function addEffectAction(_: FormState, fd: FormData): Promise<FormState> {
   const ctx = await appContext();
   const values = { medicationId: str(fd, 'medicationId'), occurredOn: str(fd, 'occurredOn'), description: str(fd, 'description'), severity: str(fd, 'severity') };

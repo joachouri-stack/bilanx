@@ -25,7 +25,7 @@ const BASE = `http://localhost:${PORT}`;
 // Ordre d'exécution ; « application-installable » tourne sur un second serveur protégé par mot de passe.
 const ALL = [
   'comptes', 'famille', 'analyses', 'documents', 'dossier-medical', 'insuline', 'journal', 'rendez-vous', 'contacts', 'rapports', 'rgpd', 'activite',
-  'medicaments', 'compte-securite', 'telephone-2fa', 'cles-acces', 'partage', 'ordonnances', 'rappels', 'unites', 'glycemie',
+  'medicaments', 'pharmacie', 'compte-securite', 'telephone-2fa', 'cles-acces', 'partage', 'ordonnances', 'rappels', 'unites', 'glycemie',
   'salle-de-sport', 'accessibilite', 'application-installable', 'poids', 'accueil', 'indicateurs', 'suivi-quotidien', 'prevention', 'comprendre', 'sources', 'performance', 'navigation', 'accueil-carres',
 ];
 const wanted = process.argv.slice(2).filter((a) => !a.startsWith('-'));

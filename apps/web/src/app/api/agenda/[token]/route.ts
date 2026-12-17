@@ -1,6 +1,6 @@
-import { buildIcsFeed, latestByVaccine, type IcsFeedEvent } from '@bilanx/domain';
+import { buildIcsFeed, latestByVaccine, pickupsBetween, shiftDays, type IcsFeedEvent } from '@bilanx/domain';
 import { ForbiddenError } from '@bilanx/profiles';
-import { appointments, calendarFeed, carePlans, profiles, vaccinations } from '@/lib/server/auth';
+import { appointments, calendarFeed, carePlans, medications, profiles, vaccinations } from '@/lib/server/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,7 +9,8 @@ const NOT_FOUND = () => new Response('Lien d’agenda inconnu ou révoqué.', { 
 /**
  * Abonnement agenda (lien privé, lu régulièrement par l'application d'agenda du téléphone).
  * Contenu : rendez-vous (un an en arrière, tous ceux à venir), échéances des suivis et dépistages
- * sans rendez-vous pris, prochains rappels de vaccin saisis. Par défaut, titres neutres
+ * sans rendez-vous pris, prochains rappels de vaccin saisis, récupérations de médicaments à la pharmacie
+ * (un mois en arrière, six mois à venir). Par défaut, titres neutres
  * (« Rendez-vous médical ») : les détails ne sont inclus que si la personne l'a choisi.
  * Lu au nom du compte qui a créé le lien : ses droits actuels s'appliquent.
  */
@@ -23,10 +24,15 @@ export async function GET(_: Request, { params }: { params: Promise<{ token: str
   const who = access.relationship === 'self' && access.role === 'owner' ? '' : ` (${access.displayName})`;
   const d = feed.details;
   try {
-    const [{ upcoming, past }, plans, vacs] = await Promise.all([
+    const [{ upcoming, past }, plans, vacs, meds] = await Promise.all([
       appointments().list(actor, feed.profileId),
       carePlans().list(actor, feed.profileId),
       vaccinations().list(actor, feed.profileId),
+      // Sans accès au module Médicaments, le reste du flux reste servi (pas de 404).
+      medications()
+        .list(actor, feed.profileId)
+        .then((l) => l.current)
+        .catch(() => []),
     ]);
     const since = Date.now() - 365 * 86_400_000;
     const events: IcsFeedEvent[] = [];
@@ -49,6 +55,10 @@ export async function GET(_: Request, { params }: { params: Promise<{ token: str
     for (const v of latestByVaccine(vacs)) {
       if (!v.nextDue) continue;
       events.push({ uid: `vaccin-${v.id}-${v.nextDue}`, day: v.nextDue, title: d ? `Rappel de vaccin : ${v.vaccine}${who}` : 'Rappel de vaccin' });
+    }
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+    for (const { date, item } of pickupsBetween(meds, shiftDays(today, -31), shiftDays(today, 183))) {
+      events.push({ uid: `pharmacie-${item.id}-${date}`, day: date, title: d ? `Pharmacie : ${item.name}${who}` : 'Récupération à la pharmacie' });
     }
     return new Response(buildIcsFeed(events, { name: d && who ? `BILANX${who}` : 'BILANX', stamp: new Date() }), {
       headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' },

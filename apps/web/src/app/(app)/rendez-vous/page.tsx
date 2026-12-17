@@ -2,10 +2,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { DEMO_NEXT_APPOINTMENT, DEMO_TIMEZONE } from '@/lib/demo-data';
 import { appContext, moduleAllowed } from '@/lib/server/context';
-import { appointments, calendarFeed, carePlans, contacts } from '@/lib/server/auth';
+import { appointments, calendarFeed, carePlans, contacts, medications } from '@/lib/server/auth';
 import { CalendarFeedCard } from '@/components/calendar-feed-card';
-import type { AppointmentRow, CarePlanRow, ContactRow } from '@bilanx/records';
-import { CARE_PLAN_PRESETS, carePlanFrequency } from '@bilanx/domain';
+import type { AppointmentRow, CarePlanRow, ContactRow, MedicationRow } from '@bilanx/records';
+import { CARE_PLAN_PRESETS, carePlanFrequency, pickupsBetween } from '@bilanx/domain';
 import { addCarePlanPresetsAction } from '@/lib/server/actions';
 import { CarePlanForm } from '@/components/care-plan-form';
 import { dayFr, PlanIcon, planStatus, PlansList } from '@/components/care-plans-list';
@@ -267,8 +267,8 @@ function TodoCard({ p, contact }: { p: CarePlanRow; contact: ContactRow | null }
 }
 
 /** Frise des 12 prochains mois : RDV pris, suivis à prendre, passages prévus (avec la date du rappel). */
-function Timeline({ upcoming, plans, today }: { upcoming: AppointmentRow[]; plans: CarePlanRow[]; today: string }) {
-  type Ev = { key: string; month: string; day: string; label: string; icon: string; kind: 'taken' | 'late' | 'soon' | 'planned'; note: string; href?: string };
+function Timeline({ upcoming, plans, meds, today }: { upcoming: AppointmentRow[]; plans: CarePlanRow[]; meds: MedicationRow[]; today: string }) {
+  type Ev = { key: string; month: string; day: string; label: string; icon: string; kind: 'taken' | 'late' | 'soon' | 'planned' | 'pharmacy'; note: string; href?: string };
   const ymd = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: DEMO_TIMEZONE }).format(d);
   const limit = `${Number(today.slice(0, 4)) + 1}-${today.slice(5, 7)}-01`;
   const events: Ev[] = [];
@@ -288,10 +288,16 @@ function Timeline({ upcoming, plans, today }: { upcoming: AppointmentRow[]; plan
     if (p.status === 'soon') events.push({ key: p.id, month: p.due.slice(0, 7), day: String(Number(p.due.slice(8))), label: p.label, icon: p.icon, kind: 'soon', note: 'à prendre' });
     else events.push({ key: p.id, month: p.due.slice(0, 7), day: '~', label: p.label, icon: p.icon, kind: 'planned', note: `rappel ${dayFr(p.remindOn!)}` });
   }
+  // Récupérations à la pharmacie : mois en cours et suivant seulement (une par semaine sinon, ça noierait le reste).
+  const pickupEnd = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) + 1, 0)).toISOString().slice(0, 10);
+  for (const { date, item } of pickupsBetween(meds, today, pickupEnd)) {
+    events.push({ key: `pharma-${item.id}-${date}`, month: date.slice(0, 7), day: String(Number(date.slice(8))), label: item.name, icon: 'pill', kind: 'pharmacy', note: 'pharmacie', href: `/medicaments/${item.id}#pharmacie` });
+  }
   if (!events.length) return null;
   const months = [...new Set(events.map((e) => e.month))].sort();
-  const order = { late: 0, soon: 1, taken: 2, planned: 3 };
+  const order = { late: 0, soon: 1, taken: 2, pharmacy: 3, planned: 4 };
   const evClass = {
+    pharmacy: 'bg-petrol-2 text-petrol',
     taken: 'bg-surface-2',
     late: 'bg-red-2 text-red',
     soon: 'bg-amber-2 text-amber',
@@ -314,7 +320,7 @@ function Timeline({ upcoming, plans, today }: { upcoming: AppointmentRow[]; plan
                 <ul className="flex flex-col gap-1.5">
                   {events
                     .filter((e) => e.month === m)
-                    .sort((a, b) => order[a.kind] - order[b.kind])
+                    .sort((a, b) => order[a.kind] - order[b.kind] || (Number(a.day) || 0) - (Number(b.day) || 0))
                     .map((e) => {
                       const body = (
                         <>
@@ -400,13 +406,20 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
   }
   const canWrite = moduleAllowed(ctx.active, 'appointments', 'write');
   const pid = ctx.active.access.profileId;
-  const [{ upcoming, past }, plans, book, feed] = await Promise.all([
+  const [{ upcoming, past }, plans, book, feed, meds] = await Promise.all([
     appointments().list(ctx.user, pid),
     carePlans().list(ctx.user, pid),
     contacts()
       .list(ctx.user, pid)
       .catch(() => [] as ContactRow[]),
     calendarFeed().current(ctx.user, pid),
+    // Récupérations à la pharmacie (si le module Médicaments est lisible ; sinon rien).
+    moduleAllowed(ctx.active, 'medications')
+      ? medications()
+          .list(ctx.user, pid)
+          .then((l) => l.current)
+          .catch(() => [] as MedicationRow[])
+      : Promise.resolve([] as MedicationRow[]),
   ]);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: DEMO_TIMEZONE }).format(now);
   const [next, ...later] = upcoming;
@@ -464,7 +477,7 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
             </section>
           )}
 
-          <Timeline upcoming={upcoming} plans={plans} today={today} />
+          <Timeline upcoming={upcoming} plans={plans} meds={meds} today={today} />
 
           <section aria-labelledby="mes-suivis-titre" id="mes-suivis" className="scroll-mt-20">
             <h2 id="mes-suivis-titre" className="mb-2.5 px-1 text-[15px] font-semibold">

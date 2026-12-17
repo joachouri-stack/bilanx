@@ -188,6 +188,19 @@ describe.skipIf(!TEST_DB)('rappels de prise par notification (PostgreSQL réel)'
     await expect(care.list(marc, pid)).rejects.toBeInstanceOf(ForbiddenError);
   });
 
+  it('récupération à la pharmacie : date de départ + fréquence, conservée au changement de posologie', async () => {
+    at('2026-11-22T09:00:00Z');
+    const [met] = (await meds.list(jo, pid)).current.filter((m) => m.name === 'Metformine');
+    expect(await meds.setPickup(jo, pid, met!.id, '2026-11-10', 'n-importe')).toMatchObject({ ok: false });
+    expect(await meds.setPickup(jo, pid, met!.id, '2026-11-10', '1-month')).toMatchObject({ ok: true });
+    expect(await meds.get(jo, pid, met!.id)).toMatchObject({ pickup: { first: '2026-11-10', every: 1, unit: 'month' } });
+    await expect(meds.setPickup(marc, pid, met!.id, '2026-11-10', '1-week')).rejects.toBeInstanceOf(ForbiddenError);
+    // Date vide : plus de suivi (rien d'autre n'est effacé).
+    expect(await meds.setPickup(jo, pid, met!.id, '', '1-month')).toEqual({ ok: true, plan: null });
+    expect(await meds.get(jo, pid, met!.id)).toMatchObject({ pickup: null });
+    expect(await meds.setPickup(jo, pid, met!.id, '2026-11-10', '1-week')).toMatchObject({ ok: true });
+  });
+
   it('renouvellement : stock estimé bas → une notification ; effets indésirables déclarés', async () => {
     at('2026-11-22T09:00:00Z'); // 10 h à Paris
     const [met] = (await meds.list(jo, pid)).current.filter((m) => m.name === 'Metformine');

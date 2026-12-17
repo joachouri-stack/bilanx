@@ -12,6 +12,7 @@ import { Button, Card, CardHeader, Chip, EmptyState, Meta, PageHeader, Segmented
 import { DayNav } from '@/components/day-nav';
 import { Icon } from '@/components/icon';
 import { MedicationForm } from '@/components/medication-forms';
+import { PharmacyCalendar } from '@/components/pharmacy-calendar';
 import { ModuleForbidden } from '@/components/module-forbidden';
 
 export const metadata: Metadata = { title: 'Médicaments' };
@@ -198,6 +199,19 @@ export default async function MedicationsPage({ searchParams }: { searchParams: 
               <CardHeader title="Mes médicaments en cours" />
               {current.length ? <ul className="divide-y divide-line">{current.map((m) => <MedRow key={m.id} m={m} />)}</ul> : <p className="text-sm text-ink-2">Aucun médicament en cours.</p>}
             </Card>
+            {current.length > 0 && !isDemo && (
+              <Card id="pharmacie" className="scroll-mt-20">
+                <CardHeader title="Pharmacie : prochaines récupérations" />
+                {current.some((m) => m.pickup) ? (
+                  <PharmacyCalendar meds={current} today={todayIso} />
+                ) : (
+                  <p className="text-sm text-ink-2">
+                    Ouvrez un médicament et indiquez la date de votre première récupération à la pharmacie (chaque semaine, chaque mois…) : les dates
+                    s’afficheront ici en calendrier.
+                  </p>
+                )}
+              </Card>
+            )}
             {past.length > 0 && (
               <Card>
                 <CardHeader title="Historique" />

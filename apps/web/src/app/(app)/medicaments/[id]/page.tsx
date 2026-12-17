@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { formatLocalDate, stockForecast } from '@bilanx/domain';
+import { formatLocalDate, pickupDates, pickupFrequency, shiftDays, stockForecast } from '@bilanx/domain';
 import { isOngoing, lastDay, type MedicationRow } from '@bilanx/records';
 import { DEMO_MEDICATIONS, demoToday } from '@/lib/demo-data';
 import { appContext, moduleAllowed } from '@/lib/server/context';
@@ -11,7 +11,7 @@ import { buttonClass, Card, CardHeader, Chip, Meta, PageHeader } from '@/compone
 import { Icon } from '@/components/icon';
 import { ConfirmDelete } from '@/components/autres-confirmer';
 import { MedicationForm, StopMedicationForm } from '@/components/medication-forms';
-import { EffectForm, StockForm } from '@/components/medication-extras';
+import { EffectForm, PickupForm, StockForm } from '@/components/medication-extras';
 import { ModuleForbidden } from '@/components/module-forbidden';
 
 export const metadata: Metadata = { title: 'Médicament' };
@@ -53,7 +53,7 @@ export default async function MedicationPage({
       ? await medications().get(ctx.user, ctx.active.access.profileId, id)
       : (() => {
           const d = DEMO_MEDICATIONS.find((x) => x.id === id);
-          return d ? { ...d, stockUnits: null, stockOn: null, renewAlertDays: 7, history: [] } : null;
+          return d ? { ...d, stockUnits: null, stockOn: null, renewAlertDays: 7, pickup: null, history: [] } : null;
         })();
   if (!m) notFound();
   const canWrite = !isDemo && moduleAllowed(ctx.active, 'medications', 'write');
@@ -162,6 +162,33 @@ export default async function MedicationPage({
                 </div>
               )}
               <Meta className="mt-2">Estimation d’après le schéma de prise. Vous recevrez une notification avant la fin du stock si les rappels sont activés sur ce téléphone.</Meta>
+            </Card>
+          )}
+
+          {active && !isDemo && (
+            <Card id="pharmacie" className="scroll-mt-20">
+              <CardHeader title="Récupération à la pharmacie" />
+              {m.pickup ? (
+                (() => {
+                  const next = pickupDates(m.pickup, today, shiftDays(today, 400), 3);
+                  return (
+                    <div className="rounded-xl bg-surface-2 px-4 py-3" data-testid="prochaines-recuperations">
+                      <p className="text-lg font-bold">{next[0] === today ? 'Aujourd’hui' : next[0] ? `Prochaine : ${fmtShortD(next[0])}` : 'Aucune date à venir'}</p>
+                      <p className="text-sm text-ink-2">
+                        {pickupFrequency(m.pickup).replace(/^./, (c) => c.toUpperCase())} depuis le {fmtShortD(m.pickup.first)}
+                        {next.length > 1 ? ` · ensuite ${next.slice(1).map(fmtShortD).join(', ')}` : ''}
+                      </p>
+                    </div>
+                  );
+                })()
+              ) : (
+                <p className="text-sm text-ink-2">Indiquez la date de votre première récupération et la fréquence : les dates suivantes s’afficheront dans l’agenda des médicaments et des rendez-vous.</p>
+              )}
+              {canWrite && (
+                <div className="mt-4">
+                  <PickupForm id={m.id} plan={m.pickup} today={today} />
+                </div>
+              )}
             </Card>
           )}
 

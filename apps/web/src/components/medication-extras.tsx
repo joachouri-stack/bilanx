@@ -1,7 +1,8 @@
 'use client';
 
 import { useActionState } from 'react';
-import { addEffectAction, setStockAction, type FormState } from '@/lib/server/actions';
+import { PICKUP_CHOICES, type PickupPlan } from '@bilanx/domain';
+import { addEffectAction, setPickupAction, setStockAction, type FormState } from '@/lib/server/actions';
 import { Alert, SubmitButton } from './forms';
 
 const input = 'min-h-11 w-full min-w-0 rounded-xl border bg-surface px-3 text-base outline-none focus:border-petrol focus:ring-2 focus:ring-petrol-2';
@@ -33,6 +34,37 @@ export function StockForm({ id, units, alertDays }: { id: string; units: number 
       </div>
       <SubmitButton pendingLabel="Enregistrement…">Enregistrer le comptage</SubmitButton>
       <p className="text-[13px] text-ink-3">Comptez les comprimés (ou gélules, sachets…) qui restent aujourd’hui. Laissez vide pour ne plus suivre le stock.</p>
+    </form>
+  );
+}
+
+/** Récupération à la pharmacie : date de la première récupération et fréquence (date vide = ne plus suivre). */
+export function PickupForm({ id, plan, today }: { id: string; plan: PickupPlan | null; today: string }) {
+  const [state, action] = useActionState(setPickupAction, {} as FormState);
+  const current = plan ? (PICKUP_CHOICES.find((c) => c.every === plan.every && c.unit === plan.unit)?.value ?? '1-month') : '1-month';
+  return (
+    <form action={action} className="flex flex-col gap-3" key={state.attempt ?? 'initial'}>
+      {state.ok && <Alert tone="success">{state.message}</Alert>}
+      {state.errors?.form && !state.ok && <Alert tone="error">{state.errors.form}</Alert>}
+      <input type="hidden" name="id" value={id} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
+          Première récupération
+          <input type="date" name="first" defaultValue={state.values?.first ?? plan?.first ?? today} className={cls()} />
+        </label>
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
+          Ensuite
+          <select name="every" defaultValue={state.values?.every ?? current} className={cls()}>
+            {PICKUP_CHOICES.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <SubmitButton pendingLabel="Enregistrement…">Enregistrer les récupérations</SubmitButton>
+      <p className="text-[13px] text-ink-3">Date de votre première récupération à la pharmacie ; les suivantes sont calculées et affichées dans l’agenda. Videz la date pour ne plus suivre.</p>
     </form>
   );
 }
