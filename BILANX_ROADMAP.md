@@ -265,6 +265,11 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 
 ## 9. Journal des phases
 
+### Contacts : visuel modernisé et e-mail avec pièces jointes (17/12/2026)
+Demande : visuel plus moderne et envoi d'un e-mail avec fichier depuis un contact. Commit `bf04f9d`. Validé et envoyé sur `main` le 17/12/2026.
+- Liste : bandeau en dégradé, cartes avec avatar coloré, recherche dès 5 contacts. Fiche : en-tête avec actions Appeler / E-mail / Itinéraire.
+- « Écrire un e-mail » : objet, message, pièces jointes (téléphone ou documents BILANX). Envoi par l'application Mail de l'utilisateur (mailto ou feuille de partage, adresse copiée), jamais par le serveur BILANX.
+
 ### Médicaments : récupérations à la pharmacie (17/12/2026)
 Demande : noter la première récupération en pharmacie et voir les suivantes dans l'agenda. Commit `8d7f9f4`. Validé et envoyé sur `main` le 17/12/2026.
 - Fiche médicament : date de première récupération + fréquence (1 ou 2 semaines, 28 jours, 1, 2 ou 3 mois) ; date vide = plus de suivi.
