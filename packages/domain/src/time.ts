@@ -9,22 +9,57 @@ export interface LocalDate {
   day: number;
 }
 
-function partsInZone(instant: Date, timeZone: string) {
-  const fmt = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
-  const p: Record<string, number> = {};
-  for (const { type, value } of fmt.formatToParts(instant)) {
-    if (type !== 'literal') p[type] = Number(value);
+/**
+ * Formateurs réutilisés (un par fuseau) : en créer un à chaque appel coûte ~50 µs, et ces fonctions
+ * sont appelées pour chaque mesure (des milliers de fois par page).
+ */
+const FORMATTERS = new Map<string, Intl.DateTimeFormat>();
+function formatterFor(timeZone: string): Intl.DateTimeFormat {
+  let f = FORMATTERS.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    FORMATTERS.set(timeZone, f);
   }
-  return p as { year: number; month: number; day: number; hour: number; minute: number; second: number };
+  return f;
+}
+
+/**
+ * Décalage du fuseau, mémorisé par quart d'heure UTC : les changements d'heure de tous les fuseaux
+ * actuels tombent sur un quart d'heure exact, le décalage est donc constant dans chaque tranche.
+ */
+const QUARTER = 900_000;
+const OFFSETS = new Map<string, number>();
+function offsetAt(t: number, timeZone: string): number {
+  const q = Math.floor(t / QUARTER);
+  const key = `${timeZone}|${q}`;
+  let off = OFFSETS.get(key);
+  if (off === undefined) {
+    const start = q * QUARTER;
+    const p: Record<string, number> = {};
+    for (const { type, value } of formatterFor(timeZone).formatToParts(new Date(start))) {
+      if (type !== 'literal') p[type] = Number(value);
+    }
+    off = Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!) - start;
+    if (OFFSETS.size > 20_000) OFFSETS.clear();
+    OFFSETS.set(key, off);
+  }
+  return off;
+}
+
+function partsInZone(instant: Date, timeZone: string) {
+  const t = instant.getTime();
+  if (Number.isNaN(t)) throw new RangeError('Invalid time value');
+  const l = new Date(t + offsetAt(t, timeZone));
+  return { year: l.getUTCFullYear(), month: l.getUTCMonth() + 1, day: l.getUTCDate(), hour: l.getUTCHours(), minute: l.getUTCMinutes(), second: l.getUTCSeconds() };
 }
 
 /** Décalage (ms) du fuseau par rapport à UTC à un instant donné. */

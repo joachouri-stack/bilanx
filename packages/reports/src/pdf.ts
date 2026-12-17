@@ -55,10 +55,15 @@ export async function buildReportPdf(d: ReportData): Promise<Buffer> {
   const L = doc.page.margins.left;
   const W = doc.page.width - L - doc.page.margins.right;
   const bottom = () => doc.page.height - doc.page.margins.bottom;
-  const fmtDate = (iso: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', dateStyle: 'long' }).format(new Date(`${iso}T12:00:00Z`));
-  const fmtD = (dt: Date) => new Intl.DateTimeFormat('fr-FR', { timeZone: d.timeZone, dateStyle: 'short' }).format(dt);
-  const fmtDT = (dt: Date) => new Intl.DateTimeFormat('fr-FR', { timeZone: d.timeZone, dateStyle: 'short', timeStyle: 'short' }).format(dt);
-  const fmtT = (dt: Date) => new Intl.DateTimeFormat('fr-FR', { timeZone: d.timeZone, timeStyle: 'short' }).format(dt);
+  // Formateurs créés une fois (en créer un par ligne coûte cher sur un an de mesures).
+  const F_DATE = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', dateStyle: 'long' });
+  const F_D = new Intl.DateTimeFormat('fr-FR', { timeZone: d.timeZone, dateStyle: 'short' });
+  const F_DT = new Intl.DateTimeFormat('fr-FR', { timeZone: d.timeZone, dateStyle: 'short', timeStyle: 'short' });
+  const F_T = new Intl.DateTimeFormat('fr-FR', { timeZone: d.timeZone, timeStyle: 'short' });
+  const fmtDate = (iso: string) => F_DATE.format(new Date(`${iso}T12:00:00Z`));
+  const fmtD = (dt: Date) => F_D.format(dt);
+  const fmtDT = (dt: Date) => F_DT.format(dt);
+  const fmtT = (dt: Date) => F_T.format(dt);
   const n = (v: number, dec = 1) => formatNumberFr(v, dec);
 
   const text = (s: string, opts: PDFKit.Mixins.TextOptions & { size?: number; bold?: boolean; color?: string; x?: number; y?: number } = {}) => {

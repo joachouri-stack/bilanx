@@ -206,6 +206,44 @@ describe.skipIf(!TEST_DB)('Famille & profils (PostgreSQL réel, Row-Level Securi
     expect(await profiles.leaveProfile(jo, mamieId)).toMatchObject({ ok: false });
   });
 
+  it('RLS rapide : aucune règle ne contrôle ligne par ligne, et la liste des profils autorisés équivaut à l’ancien contrôle', async () => {
+    const slow = await ctx.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM pg_policies WHERE coalesce(qual, '') || coalesce(with_check, '') LIKE '%app_can_access_module(profile_id%'`;
+    expect(slow[0]!.n).toBe(0);
+    const pids = (await ctx.sql<{ id: string }[]>`SELECT id FROM profile`).map((r) => r.id);
+    for (const a of [jo, marc, dr, intrus]) {
+      for (const [module, write] of [['glucose', false], ['appointments', false], ['appointments', true], ['journal', false], ['journal', true]] as const) {
+        for (const current of [null, mamieId]) {
+          const [r] = await ctx.sql.begin(async (tx) => {
+            await tx`SELECT set_config('app.account_id', ${a.accountId}, true), set_config('app.profile_id', ${current ?? ''}, true)`;
+            return tx<{ fast: string[]; slow: string[] }[]>`
+              SELECT (SELECT coalesce(array_agg(x ORDER BY x), '{}') FROM unnest(app_allowed_profiles(${module}, ${write})) x)::text[] AS fast,
+                     (SELECT coalesce(array_agg(p ORDER BY p), '{}') FROM unnest(${pids}::uuid[]) p WHERE app_can_access_module(p, ${module}, ${write}))::text[] AS slow`;
+          });
+          expect(r!.fast).toEqual(r!.slow);
+        }
+      }
+    }
+  });
+
+  it('lectures journalisées une fois par minute (sans bloquer la lecture) ; écritures à chaque fois', async () => {
+    const count = async (action: string) =>
+      (await ctx.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM audit_log WHERE account_id = ${jo.accountId} AND profile_id = ${mamieId} AND action = ${action} AND resource = 'vitals'`)[0]!.n;
+    const read = () => profiles.withProfileData(jo, mamieId, 'vitals', 'read', (tx) => tx`SELECT 1 AS x`);
+    const r0 = await count('data.read');
+    const rows = await Promise.all([read(), read(), read()]);
+    expect(rows.every((r) => r.length === 1)).toBe(true);
+    await read();
+    expect(await count('data.read')).toBe(r0 + 1);
+    ctx.advance(2);
+    await read();
+    expect(await count('data.read')).toBe(r0 + 2);
+    const w0 = await count('data.write');
+    await profiles.withProfileData(jo, mamieId, 'vitals', 'write', (tx) => tx`SELECT 1`);
+    await profiles.withProfileData(jo, mamieId, 'vitals', 'write', (tx) => tx`SELECT 1`);
+    expect(await count('data.write')).toBe(w0 + 2);
+  });
+
   it('le journal d’accès retrace qui a fait quoi, et n’est lisible que par le gestionnaire', async () => {
     const log = await profiles.accessLog(jo, mamieId, 100);
     const lines = log.map((l) => `${l.email}:${l.action}:${l.resource}`);

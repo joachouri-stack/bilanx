@@ -132,6 +132,10 @@ export function createProfilesService(cfg: ProfilesConfig) {
    * (`app.account_id`) : la Row-Level Security filtre alors par profil ET par
    * module. Chaque accès est inscrit au journal consultable par le gestionnaire.
    */
+  /** Dernière lecture journalisée par compte, profil et module (voir withProfileData). */
+  const READ_AUDIT_EVERY_MS = 60_000;
+  const recentReads = new Map<string, number>();
+
   async function withProfileData<T>(
     actor: Pick<Actor, 'accountId'>,
     profileId: string,
@@ -143,17 +147,31 @@ export function createProfilesService(cfg: ProfilesConfig) {
     if (!access || !canAccess(access.role, access.permissions, module, mode)) {
       throw new ForbiddenError(`Vous n’avez pas accès à ce module (${MODULES.find((m) => m.key === module)?.label ?? module}).`);
     }
-    return sql.begin(async (tx) => {
-      await tx`SELECT set_config('app.account_id', ${actor.accountId}, true), set_config('app.profile_id', ${profileId}, true)`;
-      await audit(tx, {
-        accountId: actor.accountId,
-        profileId,
-        action: mode === 'read' ? 'data.read' : 'data.write',
-        resource: module,
-        resourceId: null,
+    const run = (logWrite: boolean) =>
+      sql.begin(async (tx) => {
+        await tx`SELECT set_config('app.account_id', ${actor.accountId}, true), set_config('app.profile_id', ${profileId}, true)`;
+        if (logWrite) await audit(tx, { accountId: actor.accountId, profileId, action: 'data.write', resource: module, resourceId: null });
+        return fn(tx, access);
+      }) as Promise<T>;
+    // Écriture : journalisée dans la même transaction (rien n'est enregistré sans sa trace).
+    if (mode === 'write') return run(true);
+    // Lecture : journalisée dans une petite transaction à part, une fois par minute au plus pour un même compte,
+    // profil et module. Le journal est chaîné sous un verrou global : l'écrire dans la transaction de lecture
+    // faisait passer toutes les lectures de l'application l'une après l'autre (pages lentes).
+    const key = `${actor.accountId}|${profileId}|${module}`;
+    const t = now().getTime();
+    const last = recentReads.get(key);
+    if (last !== undefined && t - last >= 0 && t - last < READ_AUDIT_EVERY_MS) return run(false);
+    if (recentReads.size > 10_000) recentReads.clear();
+    recentReads.set(key, t);
+    const logged = sql
+      .begin((tx) => audit(tx, { accountId: actor.accountId, profileId, action: 'data.read', resource: module, resourceId: null }))
+      .catch((e: unknown) => {
+        recentReads.delete(key);
+        throw e;
       });
-      return fn(tx, access);
-    }) as Promise<T>;
+    const [, data] = await Promise.all([logged, run(false)]);
+    return data;
   }
 
   // ───────────────────────── Profils de proches ─────────────────────────
