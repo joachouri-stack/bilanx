@@ -265,6 +265,14 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 
 ## 9. Journal des phases
 
+### Correction : erreur au changement de profil (17/12/2026)
+Symptôme : « Un problème est survenu » en passant de Jean-Paul à Johane. Commits `5e0b81d`, `6e016ed`. Validé et envoyé sur `main` le 17/12/2026.
+- Cause : page ouverte avant un redéploiement → action serveur de l'ancienne version, inconnue du nouveau serveur.
+- Correction : changement de profil par formulaire classique vers `/api/profil` (adresse fixe ; contrôle `Sec-Fetch-Site`,
+  accès vérifié) ; autres actions périmées → rechargement automatique de la page (une fois par minute au plus).
+- Tests : scénario `accueil-carres` étendu (ordinateur, téléphone, page périmée, refus depuis un autre site) ;
+  bout en bout 34/34 ; unitaires 398/398.
+
 ### Accueil : 6 carrés et « À surveiller » (16/12/2026)
 Demande (après maquettes) : 6 carrés en haut, cartes Glycémie et Pas conservées, résultats d'analyse hors références
 affichés et mis à jour à chaque analyse, carte « Premiers pas » retirée. Commits `1a8abbf`, `aac5baa`. Modification de
