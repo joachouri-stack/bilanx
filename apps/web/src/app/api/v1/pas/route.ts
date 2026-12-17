@@ -35,16 +35,22 @@ export async function POST(request: Request) {
     return json({ ok: false, error: 'Corps JSON attendu : { "pas": 8450 }.' }, 400);
   }
   const rawSteps = body?.pas ?? body?.steps;
-  // Champ présent mais vide : aucun pas encore enregistré aujourd'hui pour cette source (montre pas encore portée…) → 0.
-  // Sans risque : un envoi plus petit ne remplace jamais un total déjà enregistré.
-  const steps = typeof rawSteps === 'string' && rawSteps.trim() === '' ? 0 : parseSteps(rawSteps);
   // Ce qui a été reçu (tronqué) : aide à corriger le raccourci, renvoyé uniquement à l'expéditeur.
   const seen = `Reçu : « ${String(rawSteps ?? '(rien)').replace(/\s+/g, ' ').slice(0, 80)} ».`;
-  if (steps === null)
-    return json({ ok: false, error: `Champ « pas » manquant, illisible ou avec plusieurs valeurs (vérifiez « Grouper par : Jour »). ${seen}` }, 400);
   const day = parseDay(body?.date);
   if (!day) return json({ ok: false, error: 'Date illisible (format AAAA-MM-JJ).' }, 400);
-
+  // Champ présent mais vide : Santé n'a rien renvoyé (iPhone verrouillé, filtre « Source » sans résultat, accès retiré…).
+  // Une donnée absente n'est pas un zéro : rien n'est enregistré, et la réponse explique pourquoi.
+  if (typeof rawSteps === 'string' && rawSteps.trim() === '')
+    return json({
+      ok: true,
+      date: day,
+      pas: null,
+      info: 'Aucun pas reçu (valeur vide) : rien n’est enregistré. Lancez le raccourci iPhone déverrouillé et vérifiez le filtre « Source » et l’accès à Santé.',
+    });
+  const steps = parseSteps(rawSteps);
+  if (steps === null)
+    return json({ ok: false, error: `Champ « pas » manquant, illisible ou avec plusieurs valeurs (vérifiez « Grouper par : Jour »). ${seen}` }, 400);
   try {
     const r = await activity().syncDay({ accountId: who.accountId, email: '' }, who.profileId, day, steps);
     if (!r.ok) return json({ ok: false, error: `${r.error} ${seen}` }, 400);

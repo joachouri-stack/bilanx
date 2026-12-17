@@ -48,12 +48,13 @@ await step('envoi automatique (Raccourci iPhone) : clé, envoi des pas, doublon 
  const send=(body)=>fetch(B+'/api/v1/pas',{method:'POST',headers:{'Content-Type':'application/json',Authorization:key},body:JSON.stringify(body)});
  let r=await send({pas:'7 321 pas'});let j=await r.json();if(!j.ok||j.pas!==7321||j.date!==iso(0))throw Error(JSON.stringify(j));
  r=await send({pas:8450.4});j=await r.json();if(j.pas!==8450)throw Error(JSON.stringify(j));
- r=await send({pas:''});j=await r.json();if(!j.ok||j.pas!==8450)throw Error('champ vide : '+JSON.stringify(j));
+ r=await send({pas:''});j=await r.json();if(!j.ok||j.pas!==null||!j.info)throw Error('champ vide : '+JSON.stringify(j));
+ r=await send({pas:' ',date:iso(-3)});j=await r.json();if(!j.ok||j.pas!==null)throw Error('champ vide (J-3) : '+JSON.stringify(j));
  r=await send({pas:0});j=await r.json();if(!j.ok||j.pas!==8450||!j.info)throw Error('un envoi plus petit ne doit pas écraser : '+JSON.stringify(j));
  r=await send({pas:5000,date:iso(-1)});if(!(await r.json()).ok)throw Error('veille');
  r=await send({pas:5000,date:iso(2)});if(r.status!==400)throw Error('date future acceptée');
  r=await send({rien:1});if(r.status!==400)throw Error('corps vide accepté');
- const pid=psql(`select profile_id from api_token where hint='${key.slice(-4)}'`);if(psql(`select steps from activity_daily where profile_id='${pid}' and day='${iso(0)}'`)!=='8450')throw Error('total du jour non remplacé');
+ const pid=psql(`select profile_id from api_token where hint='${key.slice(-4)}'`);if(psql(`select steps from activity_daily where profile_id='${pid}' and day='${iso(0)}'`)!=='8450')throw Error('total du jour non remplacé');if(psql(`select count(*) from activity_daily where profile_id='${pid}' and day='${iso(-3)}'`)!=='0')throw Error('valeur vide enregistrée comme 0');
  await A.goto(B+'/activite');await A.getByText('Raccourci iPhone (Apple Santé)').waitFor();await A.getByText('automatique',{exact:true}).waitFor();await reglages();
  await A.locator('#envoi-automatique').getByRole('button',{name:/Révoquer la clé/}).click();await A.locator('#envoi-automatique').getByRole('button',{name:/Créer ma clé d’envoi/}).waitFor();
  r=await send({pas:1});if(r.status!==401)throw Error('clé révoquée acceptée : '+r.status)});
