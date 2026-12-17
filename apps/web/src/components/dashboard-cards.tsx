@@ -555,7 +555,7 @@ export function LabTubesCard({ tubes, now }: { tubes: NumericLabRow[]; now: Date
             <li key={r.analyteCode}>
               <Link
                 href={analyteHref(r.analyteCode)}
-                aria-label={`${a.nameFr} : ${formatNumberFr(r.value)} ${r.unit}, ${tone.label.toLowerCase()} (référence ${ref}), le ${month(r.sampledAt)}`}
+                data-tube={r.analyteCode}
                 className="-mx-2 grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)_4rem] items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-surface-2"
               >
                 <span className="min-w-0 leading-tight">
@@ -569,6 +569,7 @@ export function LabTubesCard({ tubes, now }: { tubes: NumericLabRow[]; now: Date
                   <strong className="tabular block text-[15px]">{formatNumberFr(r.value)}</strong>
                   <span className="block text-xs font-medium">{tone.label}</span>
                 </span>
+                <span className="sr-only">(référence {ref})</span>
               </Link>
             </li>
           );

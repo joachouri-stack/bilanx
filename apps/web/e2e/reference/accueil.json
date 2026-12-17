@@ -1,7 +1,7 @@
 {
  "files": {
   "src/app/(app)/tableau-de-bord/page.tsx": "f0ddf751c467d953615747c422f771289ae5894857aa8b027dffab3b8e2b565f",
-  "src/components/dashboard-cards.tsx": "5e8715ea03bfc7e5db5c5ca71f5d6e0caaf3bb14aab5038aa665db5f8e4bbe67",
+  "src/components/dashboard-cards.tsx": "18df1e0b0bcbc1aadb678f25d8302448f9d557d2a6f807b931074ebbb0a037f1",
   "src/components/key-moments-weeks.tsx": "1472e957082b0370e16b94274b45023d2dacff97fd668aba09dfa9e8fd83184e",
   "src/components/weight-card.tsx": "59dffd8b8c2db52286f570a88585562c353e420e13cdd975e770f51ba5e18ba2",
   "src/components/dashboard-sparkline.tsx": "0ddb24f50a929fed81ffd3b16259a1ab8dfdc2d4e9c66f175f0259ff9af93ba4",
