@@ -265,6 +265,11 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 
 ## 9. Journal des phases
 
+### Accueil : carte « Mes analyses » en tubes (17/12/2026)
+Demande : remplacer la carte « Aujourd'hui » par des tubes reprenant les dernières analyses (carences et ce qui va bien) ; 3 maquettes proposées, maquette B (tubes couchés) retenue. Commits `6fcc5e2`, `628f8e7`. Validé et envoyé sur `main` le 17/12/2026.
+- 6 analyses au plus (hors HbA1c), seulement avec valeurs de référence du laboratoire : hors référence d'abord, puis carences courantes, puis les plus récentes. Zone de référence en pointillés, Bas / Normal / Haut, date de chaque analyse. Pas de carte sans analyse.
+- Le carré « Prises » du bandeau reste ; le total d'insuline du jour reste sur la page Traitements. Référence e2e de l'accueil régénérée (changement demandé). Suite e2e : 35/35.
+
 ### Correction : lenteurs (audit performance) (17/12/2026)
 Symptôme : boutons et changements de page lents. Commit `adc1fca`. Validé et envoyé sur `main` le 17/12/2026.
 - Lectures : le journal d'accès ne bloque plus toutes les lectures (verrou retiré des lectures ; lecture journalisée au plus une fois par minute et par module, écritures toujours journalisées).
