@@ -275,6 +275,10 @@ l'accueil autorisée explicitement ; référence de la garde régénérée (`E2E
 - Nouveau scénario `accueil-carres` (6 étapes). Bout en bout : 34/34 scénarios (un échec de lenteur passager sur
   « indicateurs », vert en relance) ; unitaires 398/398.
 
+- 17/12/2026 (commit `beb0387`, validé et envoyé sur `main`) : toujours 6 carrés (Glycémie, Moy. 7 j, Cible, Poids,
+  Tension, Prises) ; sans donnée, « — » et lien vers le formulaire d'ajout (jamais un zéro) ; libellés courts pour le
+  téléphone ; le rendez-vous ne prend plus de carré (sa carte reste). Garde de l'accueil régénérée sur demande.
+
 ### Audit des boutons et de la navigation (16/12/2026)
 Demande : « les boutons ont du mal à se recharger d'un menu à un autre ». Commit `60d7e48`. Validé et envoyé sur `main` le 16/12/2026.
 
