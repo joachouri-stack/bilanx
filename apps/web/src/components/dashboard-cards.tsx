@@ -335,6 +335,8 @@ export interface HeroItem {
   dot?: 'ok' | 'mid' | 'out';
   dotLabel?: string;
   href: string;
+  /** Aucune donnée : « — » en gris et lien d'ajout (jamais un zéro). */
+  empty?: boolean;
 }
 
 const HERO_DOT: Record<NonNullable<HeroItem['dot']>, string> = { ok: 'bg-go', mid: 'bg-amber', out: 'bg-red' };
@@ -380,7 +382,7 @@ export function DashboardHero({ title, subtitle, items }: { title: string; subti
                   </span>
                   <span className="mt-auto pt-2">
                     <span className="tabular block whitespace-nowrap leading-none">
-                      <span className={`font-bold tracking-tight sm:text-3xl ${it.value.length > 5 ? 'text-[21px]' : 'text-[26px]'}`}>{it.value}</span>
+                      <span className={`font-bold tracking-tight sm:text-3xl ${it.value.length > 5 ? 'text-[21px]' : 'text-[26px]'} ${it.empty ? 'text-ink-3' : ''}`}>{it.value}</span>
                       {it.unit && <span className="ml-1 text-[13px] font-medium text-ink-3">{it.unit}</span>}
                       {it.dot && (
                         <span className={`ml-1.5 inline-block size-3 -translate-y-1 rounded-full ${HERO_DOT[it.dot]}`} title={it.dotLabel}>
@@ -389,7 +391,7 @@ export function DashboardHero({ title, subtitle, items }: { title: string; subti
                       )}
                     </span>
                     {it.sub && (
-                      <span className={`mt-1.5 block truncate text-[12px] leading-tight ${it.subTone ? `font-bold ${HERO_SUB[it.subTone]}` : 'font-medium text-ink-2'}`}>{it.sub}</span>
+                      <span className={`mt-1.5 block truncate text-[12px] leading-tight ${it.empty ? 'font-semibold text-petrol' : it.subTone ? `font-bold ${HERO_SUB[it.subTone]}` : 'font-medium text-ink-2'}`}>{it.sub}</span>
                     )}
                   </span>
                 </Link>

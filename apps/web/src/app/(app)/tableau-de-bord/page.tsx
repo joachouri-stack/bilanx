@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { formatGlucose, localDateOf } from '@bilanx/domain';
+import { formatGlucose } from '@bilanx/domain';
 import { DEMO_PROFILE, DEMO_TIMEZONE } from '@/lib/demo-data';
 import { appContext, displayUnits, moduleAllowed, NAV_MODULES } from '@/lib/server/context';
 import { dashboardData } from '@/lib/server/dashboard-data';
@@ -53,8 +53,8 @@ export default async function DashboardPage() {
   const isSelf = ctx.active.kind === 'real' && ctx.active.access.relationship === 'self' && ctx.active.access.role === 'owner';
   const dateFr = new Intl.DateTimeFormat('fr-FR', { timeZone: DEMO_TIMEZONE, dateStyle: 'full' }).format(now);
 
-  // Chiffres du bandeau, 6 au plus (3 par ligne) : glycémie du jour, moyenne 7 jours, temps dans la cible, poids, tension, traitement.
-  // Seulement ceux qui ont une donnée (une donnée absente n'est jamais un zéro) ; le prochain rendez-vous complète s'il reste de la place.
+  // Bandeau : toujours les 6 mêmes carrés (3 par ligne) — glycémie du jour, moyenne 7 jours, temps dans la cible, poids, tension, traitement.
+  // Sans donnée, le carré affiche « — » (jamais un zéro) et mène au formulaire d'ajout ; un module non partagé n'a pas de carré.
   // L'HbA1c (tous les 3 mois) reste dans sa carte, plus bas.
   const heroItems: HeroItem[] = [];
   // Vert : dans la plage 70–180 ; orange : entre les deux (54–69 ou 181–250) ; rouge : hors plage (< 54 ou > 250).
@@ -66,6 +66,8 @@ export default async function DashboardPage() {
   // Écart à la plage 70–180 (0 dans la plage) : sert à dire si la moyenne s'en rapproche.
   const offRange = (v: number) => (v > 180 ? v - 180 : v < 70 ? 70 - v : 0);
 
+  const empty = (icon: HeroItem['icon'], label: string, href: string, sub = 'Ajouter'): HeroItem => ({ icon, label, value: '—', sub, href, empty: true });
+  const readG = moduleAllowed(ctx.active, 'glucose');
   // Glycémie : moyenne d'aujourd'hui (capteur, sinon mesures au doigt du jour) — elle bouge au fil de la journée.
   const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: DEMO_TIMEZONE }).format(now);
   const meterToday = data.meter?.week.find((d) => d.date === todayKey)?.readings ?? [];
@@ -80,7 +82,7 @@ export default async function DashboardPage() {
       dotLabel: levelLabel(todayMean, 'Moyenne du jour'),
       href: '/glycemie',
     });
-  }
+  } else if (readG) heroItems.push(empty('drop', 'Glycémie', canWrite('glucose') ? '/glycemie#ajouter-glycemie' : '/glycemie', canWrite('glucose') ? 'Ajouter' : 'rien auj.'));
   const mean7 = data.sensor?.mean7 ?? data.meter?.mean7 ?? null;
   const prev7 = data.sensor ? data.sensor.meanPrev7 : (data.meter?.meanPrev7 ?? null);
   if (mean7 != null) {
@@ -106,21 +108,24 @@ export default async function DashboardPage() {
       dotLabel: `${levelLabel(mean7, 'Moyenne sur 7 jours')}${prev7 != null ? ` ; évolution par rapport aux 7 jours d’avant` : ''}`,
       href: '/glycemie?periode=7',
     });
-  }
+  } else if (readG) heroItems.push(empty('chart', 'Moy. 7 j', canWrite('glucose') ? '/glycemie#ajouter-glycemie' : '/glycemie', canWrite('glucose') ? 'Ajouter' : 'aucune mesure'));
   // Temps dans la cible aujourd'hui (capteur seulement : il faut des mesures continues).
   const tToday = data.sensor?.today;
   if (tToday && tToday.count > 0) {
     heroItems.push({
       icon: 'target',
-      label: 'Dans la cible',
+      label: 'Cible',
       value: String(Math.round(tToday.pctInRange)),
       unit: '%',
-      sub: 'aujourd’hui',
+      sub: 'dans la cible',
       href: '/glycemie',
     });
-  }
+  } else if (readG) heroItems.push(empty('target', 'Cible', '/sources', 'capteur'));
   const w = data.weight;
-  if (w?.last) {
+  if (!w?.last) {
+    if (moduleAllowed(ctx.active, 'activity'))
+      heroItems.push(empty('scale', 'Poids', canWrite('activity') ? '/poids#ajouter-poids' : '/poids', canWrite('activity') ? 'Ajouter' : 'aucune pesée'));
+  } else {
     const c = w.change30;
     heroItems.push({
       icon: 'scale',
@@ -143,31 +148,24 @@ export default async function DashboardPage() {
         bpDay === todayKey
           ? 'mmHg · auj.'
           : `mmHg · ${new Intl.DateTimeFormat('fr-FR', { timeZone: DEMO_TIMEZONE, day: 'numeric', month: 'short' }).format(bp.measuredAt).replace('.', '')}`,
-      href: '/indicateurs',
+      href: '/indicateurs/blood_pressure',
     });
-  }
+  } else if (real && moduleAllowed(ctx.active, 'vitals'))
+    heroItems.push(empty('heart', 'Tension', canWrite('vitals') ? '/indicateurs/blood_pressure#nouvelle-mesure' : '/indicateurs', canWrite('vitals') ? 'Ajouter' : 'aucune mesure'));
   // Traitement : prises notées sur les prises prévues aujourd'hui (rien s'il n'y a aucune prise prévue).
   const meds = data.today_?.meds;
   if (meds && meds.planned > 0) {
     heroItems.push({
       icon: 'pill',
-      label: 'Traitement',
+      label: 'Prises',
       value: `${meds.taken}/${meds.planned}`,
-      sub: meds.planned > 1 ? 'prises' : 'prise',
+      sub: 'médicaments auj.',
       href: '/medicaments#prises',
     });
-  }
-  const nextA = data.appointments?.upcoming[0];
-  if (nextA && heroItems.length < 6) {
-    const days = Math.round((Date.UTC(...ymdParis(nextA.startsAt)) - Date.UTC(...ymdParis(now))) / 86_400_000);
-    const when = new Intl.DateTimeFormat('fr-FR', { timeZone: DEMO_TIMEZONE, day: 'numeric', month: 'short' }).format(nextA.startsAt).replace('.', '');
-    heroItems.push({
-      icon: 'calendar',
-      label: 'RDV',
-      value: days <= 0 ? 'Auj.' : days === 1 ? 'Demain' : `J-${days}`,
-      sub: when,
-      href: '/rendez-vous',
-    });
+  } else if (moduleAllowed(ctx.active, 'medications')) {
+    // Des médicaments mais aucune prise prévue aujourd'hui : « rien auj. » ; aucun médicament : lien d'ajout.
+    if (meds) heroItems.push(empty('pill', 'Prises', '/medicaments', 'rien auj.'));
+    else heroItems.push(empty('pill', 'Prises', canWrite('medications') ? '/medicaments#ajouter-medicament' : '/medicaments', canWrite('medications') ? 'Ajouter' : 'aucun'));
   }
 
   return (
@@ -228,8 +226,3 @@ export default async function DashboardPage() {
   );
 }
 
-/** Jour civil à Paris, pour compter les jours jusqu'à un rendez-vous. */
-function ymdParis(d: Date): [number, number, number] {
-  const p = localDateOf(d, DEMO_TIMEZONE);
-  return [p.year, p.month - 1, p.day];
-}
