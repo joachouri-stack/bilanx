@@ -4,7 +4,7 @@ import Link, { useLinkStatus } from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { MOBILE_TABS, NAV, NAV_SECTIONS, QUICK_ADD, type NavItem } from '@/lib/navigation';
-import { signOutAction, switchProfileAction } from '@/lib/server/actions';
+import { signOutAction } from '@/lib/server/actions';
 import { Icon } from './icon';
 import { LinkPending, NavProgress } from './nav-progress';
 import { Sheet } from './sheet';
@@ -278,7 +278,8 @@ function ProfileList({ profiles, active }: { profiles: ShellProfile[]; active: S
       <ul className="flex flex-col gap-1">
         {profiles.map((p) => (
           <li key={p.id}>
-            <form action={switchProfileAction}>
+            {/* Formulaire classique vers une adresse fixe : fonctionne aussi sur une page ouverte avant une mise à jour. */}
+            <form action="/api/profil" method="post">
               <input type="hidden" name="profileId" value={p.id} />
               <button
                 type="submit"

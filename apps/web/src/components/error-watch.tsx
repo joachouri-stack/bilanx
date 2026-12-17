@@ -2,8 +2,12 @@
 
 import { useEffect, useState } from 'react';
 
-/** Morceau d'application introuvable : la page ouverte date d'une version précédente (après un redéploiement). */
-const STALE = /ChunkLoadError|Loading (CSS )?chunk|dynamically imported module|Importing a module script failed|error loading dynamically|Failed to load chunk/i;
+/**
+ * Morceau d'application ou action serveur introuvable : la page ouverte date d'une version précédente
+ * (après un redéploiement, l'app restée ouverte sur le téléphone).
+ */
+const STALE =
+  /ChunkLoadError|Loading (CSS )?chunk|dynamically imported module|Importing a module script failed|error loading dynamically|Failed to load chunk|UnrecognizedActionError|Server Action .* was not found|older or newer deployment/i;
 const KEY = 'bilanx-recharge';
 
 /** Recharge une seule fois par minute (jamais en boucle). Renvoie vrai si un rechargement est lancé. */

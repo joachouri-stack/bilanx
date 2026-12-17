@@ -222,14 +222,6 @@ export async function revokeOtherSessionsAction(): Promise<void> {
 }
 
 // ───────────── Famille & profils ─────────────
-export async function switchProfileAction(fd: FormData): Promise<void> {
-  const s = await requireUser();
-  const id = str(fd, 'profileId');
-  if (id !== DEMO_PROFILE_ID && !(await profiles().getAccess(s.accountId, id))) redirect('/famille');
-  (await cookies()).set(PROFILE_COOKIE, id, { httpOnly: true, secure: COOKIE_SECURE, sameSite: 'lax', path: '/', maxAge: 30 * 86400 });
-  redirect('/tableau-de-bord');
-}
-
 const actorOf = async () => {
   const s = await requireUser();
   return { accountId: s.accountId, email: s.email, displayName: s.displayName };

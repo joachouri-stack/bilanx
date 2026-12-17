@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { MODULES, ROLE_LABELS, type Permissions } from '@bilanx/profiles';
 import { profiles } from '@/lib/server/auth';
 import { appContext } from '@/lib/server/context';
-import { leaveProfileAction, revokeAccessAction, revokeInvitationAction, setDisplayUnitsAction, switchProfileAction } from '@/lib/server/actions';
+import { leaveProfileAction, revokeAccessAction, revokeInvitationAction, setDisplayUnitsAction } from '@/lib/server/actions';
 import { Button, buttonClass, Card, CardHeader, Chip, Meta, PageHeader } from '@/components/ui';
 import { Icon } from '@/components/icon';
 import { ConfirmDelete } from '@/components/autres-confirmer';
@@ -49,7 +49,7 @@ export default async function ProfileAccessPage({ params, searchParams }: { para
     </Link>
   );
   const switchTo = isActive ? null : (
-    <form action={switchProfileAction}>
+    <form action="/api/profil" method="post">
       <input type="hidden" name="profileId" value={profileId} />
       <Button type="submit" variant="primary">
         Passer sur ce profil
