@@ -265,6 +265,11 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 
 ## 9. Journal des phases
 
+### Menu : profil, recherche et favoris (17/12/2026)
+Demande : menu plus moderne ; 4 maquettes proposées, maquette C retenue avec recherche et favoris. Commit `2d4b093`. Validé et envoyé sur `main` le 17/12/2026.
+- Téléphone : carte du profil en haut, recherche de page (libellés + mots courants), favoris en ronds colorés (4 par défaut, 8 au plus), rubriques en panneaux arrondis avec une couleur par rubrique, toujours repliables.
+- Ordinateur : même recherche et mêmes icônes colorées. Accueil inchangé. Suite e2e complète : 35/35.
+
 ### Contacts : visuel modernisé et e-mail avec pièces jointes (17/12/2026)
 Demande : visuel plus moderne et envoi d'un e-mail avec fichier depuis un contact. Commit `bf04f9d`. Validé et envoyé sur `main` le 17/12/2026.
 - Liste : bandeau en dégradé, cartes avec avatar coloré, recherche dès 5 contacts. Fiche : en-tête avec actions Appeler / E-mail / Itinéraire.
