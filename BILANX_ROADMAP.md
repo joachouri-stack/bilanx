@@ -265,6 +265,12 @@ nosniff, Referrer-Policy, X-Frame-Options, export et suppression RGPD, consentem
 
 ## 9. Journal des phases
 
+### Médicaments : récupérations à la pharmacie (17/12/2026)
+Demande : noter la première récupération en pharmacie et voir les suivantes dans l'agenda. Commit `8d7f9f4`. Validé et envoyé sur `main` le 17/12/2026.
+- Fiche médicament : date de première récupération + fréquence (1 ou 2 semaines, 28 jours, 1, 2 ou 3 mois) ; date vide = plus de suivi.
+- Affichage : calendrier « Pharmacie » (page Médicaments), « Les mois à venir » (Rendez-vous), abonnement agenda .ics (6 mois, titre neutre par défaut).
+- Migration 0048 additive (3 colonnes nullables), conservées au changement de posologie. Tests unitaires + e2e « pharmacie ».
+
 ### Correction : pas affichés à 0 (17/12/2026)
 Symptôme : 3 jours à 0 pas. Commit `0812c80`. Validé et envoyé sur `main` le 17/12/2026.
 - Cause : le raccourci iPhone envoyait une valeur vide (Santé illisible : iPhone verrouillé, filtre « Source » sans
