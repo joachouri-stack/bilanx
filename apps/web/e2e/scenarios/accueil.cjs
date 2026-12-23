@@ -43,7 +43,10 @@ const shapes={};await step('structure de l’accueil lue (clair, sombre, télép
 if(process.env.E2E_ACCUEIL_MAJ==='1'){fs.writeFileSync(REF,JSON.stringify({files:hashes(),...shapes},null,1));console.log('✓ référence de l’accueil enregistrée');await b.close();return}
 const ref=JSON.parse(fs.readFileSync(REF,'utf8'));
 // L'identifiant des formulaires Next.js ($ACTION_ID_…) varie d'une construction à l'autre : ignoré des deux côtés.
-for(const o of [shapes,ref])for(const [k] of VIEWS)if(o[k])o[k]=o[k].replace(/\$ACTION_ID_[0-9a-f#]+/g,'$ACTION_ID_~');
+// Carte « Salle de sport » : badge « Encore N séances », jours de la semaine et résumé du mois dépendent de la date du test : contenu ignoré.
+const JOUR=[l=>l.includes('aria-label="Séances de la semaine en cours"'),l=>l.includes('class="mb-# inline-flex shrink-# items-center'),l=>l.includes('role="img"')&&l.includes('séance')];
+const stable=s=>{let d=-1;return s.split('\n').flatMap(l=>{const p=l.search(/\S/);if(d>=0&&p>d)return [];d=JOUR.some(t=>t(l))?p:-1;return d<0?[l]:[' '.repeat(p)+'<date>']}).join('\n').replace(/\$ACTION_ID_[0-9a-f#]+/g,'$ACTION_ID_~')};
+for(const o of [shapes,ref])for(const [k] of VIEWS)if(o[k])o[k]=stable(o[k]);
 await step('fichiers de l’accueil inchangés (empreintes)',async()=>{const h=hashes();const changed=FILES.filter(f=>h[f]!==ref.files[f]);if(changed.length)throw Error('modifiés : '+changed.join(', '))});
 for(const [k] of VIEWS)await step(`accueil identique — ${k.replace('vide','ordinateur clair').replace('ordinateur clair_sombre','ordinateur sombre').replace('ordinateur clair_telephone','téléphone sombre')}`,async()=>{const shape=shapes[k];if(shape!==ref[k]){const a=shape.split('\n'),r=(ref[k]||'').split('\n');const i=a.findIndex((l,n)=>l!==r[n]);throw Error(`écart ligne ${i+1} : « ${(r[i]||'').trim().slice(0,140)} » devenu « ${(a[i]||'').trim().slice(0,140)} »`)}});
 await b.close()})();
